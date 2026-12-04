@@ -301,10 +301,7 @@ class SBI_Source
 			$results = SBI_Db::source_query($args);
 			$already_connected = isset($results[0]) && $results[0]['username'] === $source_data['username'];
 
-			if ($already_connected) {
-				SBI_Db::delete_source($results[0]['id']);
-			}
-			self::update_or_insert($source_data);
+			self::update_or_insert($source_data, $already_connected ? (int)$results[0]['id'] : 0);
 		}
 
 		$source_data['record_id'] = 0;
@@ -327,12 +324,13 @@ class SBI_Source
 	 * Used to update or insert connected accounts (sources)
 	 *
 	 * @param array $source_data
+	 * @param int   $record_id   Row id of an existing source to update in place.
 	 *
 	 * @return bool
 	 *
 	 * @since 6.0
 	 */
-	public static function update_or_insert($source_data)
+	public static function update_or_insert($source_data, $record_id = 0)
 	{
 		$result = false;
 
@@ -341,9 +339,22 @@ class SBI_Source
 				$source_data['info'] = sbi_json_encode($source_data['info']);
 			}
 
-			if (self::exists_in_database($source_data)) {
+			if ($record_id || self::exists_in_database($source_data)) {
 				$source_data['last_updated'] = date('Y-m-d H:i:s');
-				$result = self::update($source_data, false) !== false;
+				// A known row id (reconnect) is updated in place so the row id is kept.
+				// Reset the columns the old delete plus insert reset (same defaults as
+				// SBI_Db::source_insert()), so a reconnect clears a stored error and a stale
+				// expiry. The row's author is kept.
+				if ($record_id) {
+					$source_data += array(
+						'error' => '',
+						'expires' => '2037-12-30 00:00:00',
+					);
+				}
+				$updated = $record_id
+					? SBI_Db::source_update($source_data, array('record_id' => $record_id))
+					: self::update($source_data, false);
+				$result = $updated !== false;
 			} elseif (isset($source_data['access_token'])) {
 				$result = self::insert($source_data) !== false;
 			}
@@ -991,14 +1002,12 @@ class SBI_Source
 					$matches_existing_personal = isset($results[0]) && in_array($results[0]['account_type'], array('personal', 'basic'));
 
 					if ($already_connected_as_business_account) {
-						SBI_Db::delete_source($results[0]['id']);
-						self::update_or_insert($source_data);
+						self::update_or_insert($source_data, (int)$results[0]['id']);
 					} elseif ($matches_existing_personal && $return['numFound'] === 1) {
 						// No connection_flow_completed_legacy here (SMASH-1856): this
 						// converts an existing source, so it is never a first connect.
 						$return['didQuickUpdate'] = true;
-						SBI_Db::delete_source($results[0]['id']);
-						self::update_or_insert($source_data);
+						self::update_or_insert($source_data, (int)$results[0]['id']);
 					}
 				} else {
 					$page_error = $result;
@@ -1130,16 +1139,16 @@ class SBI_Source
 			// which skips the picker and builder_update_multiple() entirely --
 			// without the check HERE, a first connect through Basic would fire
 			// started but never completed. The snapshot is taken before the
-			// delete below, so a reconnect's delete-and-reinsert never looks
-			// like the site gaining its first source.
+			// save below, so a reconnect never looks like the site gaining
+			// its first source.
 			$types_before_save = self::get_connected_account_types();
 
 			if ($matches_existing_personal) {
 				$return['matchingExistingAccounts'] = $results[0];
-				SBI_Db::delete_source($results[0]['id']);
 			}
 
-			$update_result = self::update_or_insert($source_data);
+			$record_id = $matches_existing_personal ? (int)$results[0]['id'] : 0;
+			$update_result = self::update_or_insert($source_data, $record_id);
 			if ($update_result === false) {
 				return array(
 					'error' => array(

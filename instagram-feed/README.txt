@@ -2,8 +2,8 @@
 Contributors: smashballoon, craig-at-smash-balloon, am, smub
 Tags: Instagram, Instagram feed, Instagram photos, Instagram widget, Instagram gallery
 Requires at least: 4.1
-Tested up to: 7.1
-Stable tag: 6.17.1
+Tested up to: 7.2
+Stable tag: 6.17.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -307,6 +307,9 @@ For more FAQs related to the Instagram Feed plugin please visit the [FAQ section
 6. Just copy and paste the shortcode into any page, post or widget on your site. You can also use the block editor with our handy Instagram Feed block.
 
 == Changelog ==
+
+= 6.17.2 =
+* Fix: Reconnecting or refreshing a source now keeps its original ID instead of re-creating it.
 
 = 6.17.1 =
 * Fix: Admin pages run fewer database queries, and a post image that fails to download now gets up to three tries, an hour apart, instead of one.

@@ -966,12 +966,10 @@ class SBI_Global_Settings
 			$sbi_consent_privacy_url     = \InstagramFeed\Vendor\Smashballoon\Framework\Packages\Consent\ConsentManager::link_url( 'settings', 'privacy', 'instagram' );
 		}
 
-		// SMASH-2484 — when the returned account is already saved (the earlier
-		// pass in global_enqueue_ressources_scripts() saves it), this pass
-		// deletes and re-inserts it under a new id, until SMASH-2488
-		// (awesomemotive/instagram-feed#645) updates the row in place. Read the
-		// list after this pass, or Manage Sources lists an id that no longer
-		// exists. Pro uses this order, and it stays correct after SMASH-2488.
+		// SMASH-2484 — read the source list after this pass saves the returned
+		// account, so Manage Sources shows it without a reload. When the account
+		// is already saved, this pass updates its row in place (SMASH-2488).
+		// Pro uses the same order.
 		$newly_retrieved_source_connection_data = SBI_Source::maybe_source_connection_data();
 		$sources_list = SBI_Feed_Builder::get_source_list();
 
