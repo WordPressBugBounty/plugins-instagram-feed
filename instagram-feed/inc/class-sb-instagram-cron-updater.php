@@ -75,6 +75,12 @@ class SB_Instagram_Cron_Updater
 					if (!$last_requested || $last_requested > (time() - 60 * 60 * 24 * 30)) {
 						$instagram_feed_settings = new SB_Instagram_Settings($atts, $settings);
 
+						// A feed deleted since this cache was made has no settings to update from.
+						if (empty($instagram_feed_settings->get_settings())) {
+							$report[$feed_id]['did_update'] = 'no - feed no longer exists';
+							continue;
+						}
+
 						self::do_single_feed_cron_update($instagram_feed_settings, $feed_data, $atts);
 
 						$report[$feed_id]['did_update'] = 'yes';
@@ -189,6 +195,140 @@ class SB_Instagram_Cron_Updater
 	}
 
 	/**
+	 * Converts a 12-hour clock setting to a 24-hour hour (12 am = 0, 12 pm = 12).
+	 *
+	 * @param string|int $hour  1 to 12.
+	 * @param string     $am_pm am or pm.
+	 *
+	 * @return int
+	 */
+	public static function cron_hour_24($hour, $am_pm)
+	{
+		// A non-scalar stored value falls back to the default (1 am) instead of a TypeError.
+		$hour = is_scalar($hour) ? $hour : '1';
+		$am_pm = is_scalar($am_pm) ? $am_pm : 'am';
+		return ((int)$hour % 12) + ($am_pm === 'pm' ? 12 : 0);
+	}
+
+	/**
+	 * Whether the scheduled sbi_feed_update event still matches the saved schedule.
+	 * A WP-cron run that started before a settings save writes back the cron array
+	 * it loaded, which restores the old event (SMASH-2971).
+	 *
+	 * @param int|false    $next_run   timestamp of the scheduled event.
+	 * @param string|false $recurrence schedule name of the scheduled event.
+	 * @param string       $interval   saved sbi_cache_cron_interval.
+	 * @param string       $time       saved sbi_cache_cron_time.
+	 * @param string       $am_pm      saved sbi_cache_cron_am_pm.
+	 * @param int          $utc_offset site offset in seconds.
+	 *
+	 * @return bool
+	 */
+	public static function schedule_matches($next_run, $recurrence, $interval, $time, $am_pm, $utc_offset)
+	{
+		// Runs on every admin load: a non-scalar interval falls back to the default
+		// instead of a TypeError that returns 500 on every wp-admin page.
+		$interval = is_scalar($interval) ? $interval : '12hours';
+		$expected = array('12hours' => 'twicedaily', '24hours' => 'daily', '30mins' => 'sbi30mins');
+		if ($next_run === false || $recurrence !== (isset($expected[$interval]) ? $expected[$interval] : 'hourly')) {
+			return false;
+		}
+		if ($interval !== '12hours' && $interval !== '24hours') {
+			return true;
+		}
+		// Same hour start_cron_job() uses; twice daily runs at that hour am and pm.
+		$hour = self::cron_hour_24($time, $am_pm);
+		$runs = (int)gmdate('G', $next_run + $utc_offset);
+		return $interval === '12hours' ? $runs % 12 === $hour % 12 : $runs === $hour;
+	}
+
+	/**
+	 * Admin load: reschedule sbi_feed_update when it no longer matches the saved
+	 * settings, so a stale cron write is corrected on the next admin page.
+	 */
+	public static function maybe_resync_schedule()
+	{
+		// Admin AJAX (builder saves, previews) runs admin_init too: no cron writes there.
+		if (wp_doing_ajax()) {
+			return;
+		}
+		$settings = wp_parse_args(get_option('sb_instagram_settings', array()), sbi_defaults());
+		$next_run = wp_next_scheduled('sbi_feed_update');
+		// Released behaviour: admin load never creates a missing event, it only corrects one that exists.
+		if ($settings['sbi_caching_type'] !== 'background' || $next_run === false) {
+			return;
+		}
+		if (!self::schedule_matches($next_run, wp_get_schedule('sbi_feed_update'), $settings['sbi_cache_cron_interval'], $settings['sbi_cache_cron_time'], $settings['sbi_cache_cron_am_pm'], sbi_get_utc_offset())) {
+			self::start_cron_job($settings['sbi_cache_cron_interval'], $settings['sbi_cache_cron_time'], $settings['sbi_cache_cron_am_pm']);
+		}
+	}
+
+	/**
+	 * WP-cron run: when another request rescheduled sbi_feed_update after this run
+	 * loaded the cron array (a settings save), keep that schedule instead of writing
+	 * the stale copy back between events (SMASH-2971).
+	 *
+	 * @param array $value     cron array about to be written.
+	 * @param array $old_value cron array this request loaded.
+	 *
+	 * @return array
+	 */
+	public static function keep_fresh_schedule($value, $old_value)
+	{
+		if (!wp_doing_cron() || !is_array($value) || !is_array($old_value)) {
+			return $value;
+		}
+		global $wpdb;
+		$fresh = maybe_unserialize($wpdb->get_var($wpdb->prepare("SELECT option_value FROM $wpdb->options WHERE option_name = %s", 'cron')));
+		return self::merge_fresh_schedule($value, $old_value, $fresh);
+	}
+
+	/**
+	 * Puts the stored sbi_feed_update events into $value when they changed since $old_value was loaded.
+	 *
+	 * @param array $value     cron array about to be written.
+	 * @param array $old_value cron array this request loaded.
+	 * @param mixed $fresh     cron array stored now.
+	 *
+	 * @return array
+	 */
+	public static function merge_fresh_schedule($value, $old_value, $fresh)
+	{
+		if (!is_array($fresh) || self::feed_update_events($fresh) === self::feed_update_events($old_value)) {
+			return $value;
+		}
+		foreach ($value as $timestamp => $hooks) {
+			if (is_array($hooks) && isset($hooks['sbi_feed_update'])) {
+				unset($value[$timestamp]['sbi_feed_update']);
+				if (empty($value[$timestamp])) {
+					unset($value[$timestamp]);
+				}
+			}
+		}
+		foreach (self::feed_update_events($fresh) as $timestamp => $events) {
+			$value[$timestamp]['sbi_feed_update'] = $events;
+		}
+		uksort($value, 'strnatcasecmp');
+		return $value;
+	}
+
+	/**
+	 * @param array $cron cron array.
+	 *
+	 * @return array timestamp => sbi_feed_update events.
+	 */
+	private static function feed_update_events($cron)
+	{
+		$found = array();
+		foreach ($cron as $timestamp => $hooks) {
+			if (is_array($hooks) && isset($hooks['sbi_feed_update'])) {
+				$found[$timestamp] = $hooks['sbi_feed_update'];
+			}
+		}
+		return $found;
+	}
+
+	/**
 	 * Start cron jobs based on user's settings for cron cache update frequency.
 	 * This is triggered when settings are saved on the "Configure" tab.
 	 *
@@ -201,12 +341,14 @@ class SB_Instagram_Cron_Updater
 	 */
 	public static function start_cron_job($sbi_cache_cron_interval, $sbi_cache_cron_time, $sbi_cache_cron_am_pm)
 	{
+		// Same fallback as schedule_matches(), so both agree on the schedule.
+		$sbi_cache_cron_interval = is_scalar($sbi_cache_cron_interval) ? $sbi_cache_cron_interval : '12hours';
 		wp_clear_scheduled_hook('sbi_feed_update');
 
 		if ($sbi_cache_cron_interval === '12hours' || $sbi_cache_cron_interval === '24hours') {
 			$relative_time_now = time() + sbi_get_utc_offset();
 			$base_day = strtotime(date('Y-m-d', $relative_time_now));
-			$add_time = $sbi_cache_cron_am_pm === 'pm' ? (int)$sbi_cache_cron_time + 12 : (int)$sbi_cache_cron_time;
+			$add_time = self::cron_hour_24($sbi_cache_cron_time, $sbi_cache_cron_am_pm);
 			$utc_start_time = $base_day + (($add_time * 60 * 60) - sbi_get_utc_offset());
 
 			if ($utc_start_time < time()) {

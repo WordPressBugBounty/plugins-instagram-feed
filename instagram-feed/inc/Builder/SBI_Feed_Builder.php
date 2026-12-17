@@ -281,6 +281,7 @@ class SBI_Feed_Builder
 				$newly_retrieved_source_connection_data = SBI_Source::maybe_source_connection_data();
 				$license_key = get_option('sbi_license_key', '');
 				$upgrade_url = 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=lite-upgrade-bar&utm_medium=upgrade-link';
+				$footer_upgrade_url = 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=all-feeds&utm_medium=footer-banner&utm_content=SeeProPlans';
 
 				$active_extensions = array(
 					// Fake.
@@ -300,6 +301,7 @@ class SBI_Feed_Builder
 					'builderUrl' => admin_url('admin.php?page=sbi-feed-builder'),
 					'setUpUrl' => admin_url('admin.php?page=sbi-setup'),
 					'upgradeUrl' => $upgrade_url,
+					'footerUpgradeUrl' => $footer_upgrade_url,
 					'activeExtensions' => $active_extensions,
 					'pluginUrl' => trailingslashit(SBI_PLUGIN_URL),
 
@@ -334,12 +336,22 @@ class SBI_Feed_Builder
 							'heading' => __('Legacy Feeds', 'instagram-feed'),
 							'toolTip' => __('What are Legacy Feeds?', 'instagram-feed'),
 							'toolTipExpanded' => array(
-								__('Legacy feeds are older feeds from before the version 6 update. You can edit settings for these feeds by using the "Settings" button to the right. These settings will apply to all legacy feeds, just like the settings before version 6, and work in the same way that they used to.', 'instagram-feed'),
-								__('You can also create a new feed, which will now have its own individual settings. Modifying settings for new feeds will not affect other feeds.', 'instagram-feed'),
+								__('Legacy feeds are the feeds your site had before the version 6 update. While legacy feeds are on, a shortcode with no feed number, such as [instagram-feed], shows the legacy feed. Use the "Settings" button to edit them. These settings apply to all legacy feeds together.', 'instagram-feed'),
+								sprintf(
+									/* translators: 1: opening link tag, 2: closing link tag */
+									__('New feeds have their own settings. When you no longer need legacy feeds, you can %1$sturn them off%2$s. That hides this row and clears their caches. You can turn them back on later.', 'instagram-feed'),
+									'<a href="' . esc_url(admin_url('admin.php?page=sbi-legacy-feeds')) . '">',
+									'</a>'
+								),
 							),
 							'toolTipExpandedAction' => array(
-								__('Legacy feeds represent shortcodes of old feeds found on your website before <br/>the version 6 update.', 'instagram-feed'),
-								__('To edit Legacy feed settings, you will need to use the "Settings" button above <br/>or edit their shortcode settings directly. To delete a legacy feed, simply remove the <br/>shortcode wherever it is being used on your site.', 'instagram-feed'),
+								__('All legacy feeds share one set of settings, so they can\'t be edited, duplicated or deleted one by one here. Use the "Settings" button above to change them.', 'instagram-feed'),
+								sprintf(
+									/* translators: 1: opening link tag, 2: closing link tag */
+									__('Removing a shortcode does not remove this row straight away. The row can stay while legacy feeds are on, and it can say "unknown location" for a feed that is in use, because the plugin can\'t always tell where a legacy feed is shown. To remove it now, %1$sturn off legacy feeds%2$s.', 'instagram-feed'),
+									'<a href="' . esc_url(admin_url('admin.php?page=sbi-legacy-feeds')) . '">',
+									'</a>'
+								),
 							),
 							'show' => __('Show Legacy Feeds', 'instagram-feed'),
 							'hide' => __('Hide Legacy Feeds', 'instagram-feed'),
@@ -396,14 +408,15 @@ class SBI_Feed_Builder
 					'selectFeedTypeScreen' => array(
 						'mainHeading' => __('Create an Instagram Feed', 'instagram-feed'),
 						'feedTypeHeading' => __('Select Feed Type', 'instagram-feed'),
-						'mainDescription' => __('Select one or more feed types. You can add or remove them later.', 'instagram-feed'),
+						'mainDescription' => __('Choose a feed type. You can change it later.', 'instagram-feed'),
+						'proPlusNote' => __('With Pro Plus, you can combine several feed types in one feed.', 'instagram-feed'),
 						'updateHeading' => __('Update Feed Type', 'instagram-feed'),
 						'advancedHeading' => __('Advanced Feeds', 'instagram-feed'),
 						'anotherFeedTypeHeading' => __('Add Another Source Type', 'instagram-feed'),
 					),
 					'mainFooterScreen' => array(
 						'heading' => sprintf(__('Upgrade to the %1$sAll Access Bundle%2$s to get all of our Pro Plugins', 'instagram-feed'), '<strong>', '</strong>'),
-						'description' => __('Includes all Smash Balloon plugins for one low price: Instagram, Facebook, Twitter, YouTube, and Social Wall', 'instagram-feed'),
+						'description' => __('Includes all Smash Balloon plugins for one low price: Instagram, Facebook, X, YouTube, and Social Wall', 'instagram-feed'),
 						'promo' => sprintf(__('%1$sBonus%2$s Lite users get %3$s50&#37; Off%4$s automatically applied at checkout', 'instagram-feed'), '<span class="sbi-bld-ft-bns">', '</span>', '<strong>', '</strong>'),
 					),
 					'links' => self::get_links_with_utm(),
@@ -546,6 +559,8 @@ class SBI_Feed_Builder
 				if (!current_user_can('edit_pages')) {
 					wp_add_inline_style('sbi-builder-style', '.sb-embed-create{display:none!important}');
 				}
+				// At phone width the Legacy Feeds header wraps and its action tooltip fits the screen (SMASH-3001).
+				wp_add_inline_style('sbi-builder-style', '@media (max-width:600px){.sbi-fb-lgc-inf-ctn{height:auto;flex-wrap:wrap;gap:8px;padding:12px 20px}.sbi-fb-lgc-inf-ctn .sbi-fb-lgc-btn-stg{flex-shrink:0;white-space:nowrap}.sbi-fd-lst-dimmed .sbi-fb-onbrd-tltp-elem[data-active="true"]{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;min-width:0;max-height:calc(100vh - 32px);overflow-y:auto;box-sizing:border-box}}');
 
 				self::global_enqueue_ressources_scripts();
 
@@ -745,13 +760,11 @@ class SBI_Feed_Builder
 			),
 			'getMoreFeatures' => __('Get more features with Instagram Feed Pro', 'instagram-feed'),
 			'liteFeedUsers' => __('Lite users get 50% OFF', 'instagram-feed'),
-			'liteFeedUsersAutoApply' => __('Lite Feed Users get a 50% OFF (auto-applied at checkout)', 'instagram-feed'),
-			'liteFeedUsersSimpleText' => __('Lite Feed Users get a 50% OFF', 'instagram-feed'),
+			'liteFeedUsersAutoApply' => __('Lite Feed Users get 50% OFF (auto-applied at checkout)', 'instagram-feed'),
+			'liteFeedUsersSimpleText' => __('Lite Feed Users get 50% OFF', 'instagram-feed'),
 			'liteFeedUsersAutoCheckout' => __('auto-applied at checkout', 'instagram-feed'),
 			'tryDemo' => __('Try Demo', 'instagram-feed'),
-			'upgradeToPro' => __('Upgrade to Pro', 'instagram-feed'),
-			'isA' => __('is a', 'instagram-feed'),
-			'proFeature' => __('feature', 'instagram-feed'),
+			'seeProPlans' => __('See Pro plans', 'instagram-feed'),
 			'pro' => __('Pro', 'instagram-feed'),
 			'liteFeedUsersGet50Off' => __('Lite users get', 'instagram-feed'),
 			'fiftyPercentOff' => __('50% OFF', 'instagram-feed'),
@@ -787,7 +800,7 @@ class SBI_Feed_Builder
 				'description' => __('You will be redirected to our app so you can connect your account in 5 seconds', 'instagram-feed'),
 			),
 			'addAccountInfo' => __('Add Avatar and Bio', 'instagram-feed'),
-			'updateAccountInfo' => __('Update Avatar and Bio', 'instagram-feed'),
+			'updateAccountInfo' => __('Update avatar and bio', 'instagram-feed'),
 			'personalAccountUpdated' => __('Personal account updated', 'instagram-feed'),
 			'accountTypeInfo' => __('Action required. Reconnect as a business account. <strong><u>Why?</u></strong>', 'instagram-feed'),
 			'accountTypeNotice' => __('As of December 2024, the personal account connection type will no longer work. Reconnect as a business account to continue using the plugin.', 'instagram-feed'),
@@ -801,7 +814,6 @@ class SBI_Feed_Builder
 			'<a href="' . esc_url(admin_url('admin.php?page=sbi-settings')) . '">' . __('Settings', 'instagram-feed') . '</a>',
 			'<a href="' . esc_url(admin_url('admin.php?page=sbi-oembeds-manager')) . '">' . __('oEmbeds', 'instagram-feed') . '</a>',
 			'<a href="' . esc_url(admin_url('admin.php?page=sbi-extensions-manager')) . '">' . __('Extensions', 'instagram-feed') . '</a>',
-			'<a href="' . esc_url(admin_url('admin.php?page=sbi-about-us')) . '">' . __('About Us', 'instagram-feed') . '</a>',
 			'<a href="' . esc_url(admin_url('admin.php?page=sbi-support')) . '">' . __('Support', 'instagram-feed') . '</a>',
 		);
 	}
@@ -910,68 +922,118 @@ class SBI_Feed_Builder
 	 */
 	public static function get_extensions_popup()
 	{
+		// Lite 50% off checkout per plan. utm_term names the plan.
+		// The checkout redirect strips utm_*, so each one is also sent as sb_utm_*,
+		// which survives to /checkout/ where the site restores it for GA4.
+		$plans = array(
+			'basic'      => array(1722826, __('Upgrade to Pro Basic', 'instagram-feed')),
+			'plus'       => array(1722829, __('Upgrade to Pro Plus', 'instagram-feed')),
+			'elite'      => array(1722833, __('Upgrade to Pro Elite', 'instagram-feed')),
+			'all-access' => array(1724078, __('Get the All Access Bundle', 'instagram-feed')),
+		);
+		$checkout = function ($plan, $source, $medium) use ($plans) {
+			$utm = 'utm_campaign=instagram-free&utm_source=' . $source . '&utm_medium=' . $medium . '&utm_content=UpgradeToPro&utm_term=' . $plan;
+			return 'https://smashballoon.com/checkout?edd_action=add_to_cart&download_id=' . $plans[$plan][0] . '&edd_options[price_id]=1&discount=50OFF&' . $utm . '&' . str_replace('utm_', 'sb_utm_', $utm);
+		};
+
 		return array(
 			'hashtag' => array(
 				'featureName' => __('Hashtag Feeds', 'instagram-feed'),
+				'title' => __('Hashtag Feeds come with Pro Plus', 'instagram-feed'),
 				'description' => __('Display posts from any public Instagram hashtag on your website. Perfect for showcasing community content, promotional campaigns, and engaging your audience.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/hashtags.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=hashtag&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('plus', 'feed-type', 'hashtag'),
+				'buttonText' => $plans['plus'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/hashtag/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=hashtag&utm_content=TryDemo',
 			),
 			'tagged' => array(
 				'featureName' => __('Tagged Posts Feed', 'instagram-feed'),
+				'title' => __('Tagged Posts Feeds come with Pro Elite', 'instagram-feed'),
 				'description' => __('Show posts you\'ve been tagged in directly on your website to highlight real customer interactions and boost engagement.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/tagged.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=tagged&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('elite', 'feed-type', 'tagged'),
+				'buttonText' => $plans['elite'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=tagged&utm_content=TryDemo',
 			),
 			'socialwall' => array(
 				'featureName' => __('Social Wall', 'instagram-feed'),
+				'title' => __('Social Wall comes with the All Access Bundle', 'instagram-feed'),
 				'description' => __('Pull in content from all your social media channels and showcase them in one beautiful, combined feed.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/social-wall.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=social-wall&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('all-access', 'feed-type', 'social-wall'),
+				'buttonText' => $plans['all-access'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/social-wall/?utm_campaign=instagram-free&utm_source=feed-type&utm_medium=social-wall&utm_content=TryDemo',
 			),
 			'feedLayout' => array(
 				'featureName' => __('Feed Layout', 'instagram-feed'),
+				'title' => __('Carousel, Masonry and Highlight layouts come with Pro Basic', 'instagram-feed'),
 				'description' => __('Choose from grid, carousel, masonry, and highlight layouts to showcase your content any way you want.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/feed-layout.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=feed-layouts&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('basic', 'customizer', 'feed-layouts'),
+				'buttonText' => $plans['basic'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=feed-layouts&utm_content=TryDemo',
 			),
 			'headerLayout' => array(
 				'featureName' => __('Advanced Header', 'instagram-feed'),
+				'title' => __('Stories and follower counts come with Pro Basic', 'instagram-feed'),
 				'description' => __('Display your Instagram stories directly on your website in a pop-up lightbox and show off your follower count to build credibility.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/header.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=header&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('basic', 'customizer', 'header'),
+				'buttonText' => $plans['basic'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=header&utm_content=TryDemo',
+			),
+			'headerStyle' => array(
+				'featureName' => __('Boxed and Centered Headers', 'instagram-feed'),
+				'title' => __('Boxed and Centered headers come with Pro Basic', 'instagram-feed'),
+				'description' => __('Put your profile in a box with your own brand colors, or center your photo and name above the feed so the header fits your page.', 'instagram-feed'),
+				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/header.jpg',
+				'buyUrl' => $checkout('basic', 'customizer', 'header-style'),
+				'buttonText' => $plans['basic'][1],
+				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=header-style&utm_content=TryDemo',
 			),
 			'postStyling' => array(
 				'featureName' => __('Post Captions', 'instagram-feed'),
+				'title' => __('Captions, likes and comments come with Pro Basic', 'instagram-feed'),
 				'description' => __('Display captions, likes, and comments alongside your posts. Captions are crawlable by search engines, helping boost your SEO.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/posts.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=posts&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('basic', 'customizer', 'posts'),
+				'buttonText' => $plans['basic'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=posts&utm_content=TryDemo',
+			),
+			'hoverState' => array(
+				'featureName' => __('Hover State', 'instagram-feed'),
+				'title' => __('Hover State comes with Pro Basic', 'instagram-feed'),
+				'description' => __('Choose what visitors see when they hover over a post, like the caption, date or like and comment icons, and set the colors to match your site.', 'instagram-feed'),
+				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/posts.jpg',
+				'buyUrl' => $checkout('basic', 'customizer', 'hover-state'),
+				'buttonText' => $plans['basic'][1],
+				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=hover-state&utm_content=TryDemo',
 			),
 			'lightbox' => array(
 				'featureName' => __('Popup Lightbox', 'instagram-feed'),
+				'title' => __('Popup Lightbox comes with Pro Basic', 'instagram-feed'),
 				'description' => __('Let visitors view your photos and videos in a full-size popup without leaving your site, keeping them engaged with your content longer.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/lightbox.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=lightbox&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('basic', 'customizer', 'lightbox'),
+				'buttonText' => $plans['basic'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=lightbox&utm_content=TryDemo',
 			),
 			'filtermoderation' => array(
 				'featureName' => __('Feed Moderation', 'instagram-feed'),
+				'title' => __('Feed Moderation comes with Pro Plus', 'instagram-feed'),
 				'description' => __('Fine-tune your feed by hand-picking or hiding specific posts, or automatically filtering content based on words and hashtags in captions.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/filters.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=filters&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('plus', 'customizer', 'filters'),
+				'buttonText' => $plans['plus'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=filters&utm_content=TryDemo',
 			),
 			'shoppablefeed' => array(
 				'featureName' => __('Shoppable Feeds', 'instagram-feed'),
+				'title' => __('Shoppable Feeds come with Pro Elite', 'instagram-feed'),
 				'description' => __('Turn your feed into a storefront by linking posts to products or pages. Add links automatically through captions or manually assign them to any post.', 'instagram-feed'),
 				'imgUrl' => SBI_BUILDER_URL . 'assets/img/extensions-popup/shoppable.jpg',
-				'buyUrl' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=shoppable&utm_content=UpgradeToPro',
+				'buyUrl' => $checkout('elite', 'customizer', 'shoppable'),
+				'buttonText' => $plans['elite'][1],
 				'demoUrl' => 'https://smashballoon.com/instagram-feed/demo/shoppable/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=shoppable&utm_content=TryDemo',
 			),
 		);
@@ -1439,7 +1501,7 @@ class SBI_Feed_Builder
 			}
 			$feeds_data[$i]['instance_count'] = $count;
 			$feeds_data[$i]['location_summary'] = $locations;
-			$settings = json_decode($feeds_data[$i]['settings'], true);
+			$settings = SBI_Feed_Saver::decode_settings($feeds_data[$i]['settings']);
 
 			$settings['feed'] = $single_feed['id'];
 
@@ -1828,7 +1890,7 @@ class SBI_Feed_Builder
 	 *
 	 * @since 6.0
 	 */
-	public static function global_enqueue_ressources_scripts($is_settings = false)
+	public static function global_enqueue_ressources_scripts()
 	{
 		wp_enqueue_style(
 			'feed-global-style',
@@ -1888,7 +1950,7 @@ class SBI_Feed_Builder
 		$newly_retrieved_source_connection_data = SBI_Source::maybe_source_connection_data();
 		$sbi_source = array(
 			'sources' => self::get_source_list(),
-			'sourceConnectionURLs' => SBI_Source::get_connection_urls($is_settings),
+			'sourceConnectionURLs' => SBI_Source::get_connection_urls(),
 			'nonce' => wp_create_nonce('sbi-admin'),
 		);
 		if ($newly_retrieved_source_connection_data) {

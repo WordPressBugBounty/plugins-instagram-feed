@@ -45,7 +45,7 @@ class SBI_Global_Settings_Service
 	/**
 	 * Apply a partial update to the plugin-wide settings.
 	 *
-	 * Mirrors what SBI_Global_Settings::sbi_save_settings() persists for the
+	 * Writes what the shared Settings page (sb-common) saves for the
 	 * same keys (the allowlist keys ARE the option keys), then restarts the
 	 * background cron the way the Settings page does when cron keys change.
 	 *

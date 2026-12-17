@@ -39,23 +39,7 @@ function display_instagram($atts = array(), $preview_settings = false)
 
 	$early_settings = $instagram_feed_settings->get_settings();
 	if (empty($early_settings) && !sbi_doing_customizer($atts)) {
-		$style = current_user_can('manage_instagram_feed_options') ? ' style="display: block;"' : '';
-		$id = isset($atts['feed']) ? (int)$atts['feed'] : false;
-		if ($id) {
-			$message = sprintf(__('Error: No feed with the ID %s found.', 'instagram-feed'), $id);
-		} else {
-			$message = __('Error: No feed found.', 'instagram-feed');
-		}
-		ob_start(); ?>
-		<div id="sbi_mod_error" <?php echo $style; ?>>
-			<span><?php esc_html_e('This error message is only visible to WordPress admins', 'instagram-feed'); ?></span><br/>
-			<p><strong><?php echo esc_html($message); ?></strong>
-			<p><?php esc_html_e('Please go to the Instagram Feed settings page to create a feed.', 'instagram-feed'); ?></p>
-		</div>
-		<?php
-		$html = ob_get_contents();
-		ob_get_clean();
-		return $html;
+		return SB_Instagram_Settings::get_missing_feed_error_html($instagram_feed_settings->get_requested_feed_id(), $instagram_feed_settings->feed_id_is_empty());
 	}
 
 	$instagram_feed_settings->set_feed_type_and_terms();
@@ -84,7 +68,17 @@ function display_instagram($atts = array(), $preview_settings = false)
 
 			$instagram_feed->set_cron_cache($to_cache, $instagram_feed_settings->get_cache_time_in_seconds());
 
-			SB_Instagram_Cron_Updater::do_single_feed_cron_update($instagram_feed_settings, $to_cache, $atts, false);
+			// Serve from the instance that made the fetch, as Pro does. Only it knows
+			// whether the fetch failed or an API hold skipped it, which decides whether
+			// a backup serve counts toward the stale-feed notice (SMASH-3000).
+			$page_report = $instagram_feed->get_report();
+			$instagram_feed = SB_Instagram_Cron_Updater::do_single_feed_cron_update(
+				$instagram_feed_settings,
+				$to_cache,
+				$atts,
+				false
+			);
+			$instagram_feed->prepend_report($page_report);
 			$instagram_feed->set_cache($instagram_feed_settings->get_cache_time_in_seconds(), $settings);
 			$instagram_feed->set_post_data_from_cache();
 		} elseif ($instagram_feed->should_update_last_requested()) {
@@ -121,6 +115,7 @@ function display_instagram($atts = array(), $preview_settings = false)
 		$instagram_feed->add_report('trying to use backup');
 		$instagram_feed->maybe_set_post_data_from_backup();
 		$instagram_feed->maybe_set_header_data_from_backup();
+		sbi_maybe_explain_backup_without_failure($instagram_feed, $settings);
 	}
 
 	// if need a header
@@ -940,6 +935,10 @@ function sbi_cron_updater()
 }
 
 add_action('sbi_feed_update', 'sbi_cron_updater');
+// sb_instagram_activate() loads this file without the class, and its wp_schedule_event() runs the filter below.
+require_once __DIR__ . '/class-sb-instagram-cron-updater.php';
+add_action('admin_init', array('SB_Instagram_Cron_Updater', 'maybe_resync_schedule'));
+add_filter('pre_update_option_cron', array('SB_Instagram_Cron_Updater', 'keep_fresh_schedule'), 10, 2);
 
 /**
  * @param $maybe_dirty
@@ -1166,9 +1165,12 @@ function sbi_delete_all_platform_data()
 	$sb_instagram_posts_manager->add_action_log('Deleted all platform data.');
 	$sb_instagram_posts_manager->reset_api_errors();
 	$manager->delete_caches();
+	SBI_Db::clear_sbi_sources();
 	$manager->delete_comments_data();
 	$manager->delete_hashtag_data();
 	SB_Instagram_Connected_Account::update_connected_accounts(array());
+	// The stale-feed notice must not outlive the data it counts (SMASH-3000).
+	\InstagramFeed\BackupCacheMonitor::reset_feeds();
 }
 
 function sbi_get_current_timestamp()
@@ -1796,14 +1798,22 @@ function sbi_send_report_email($staleness = array())
 
 	if ($is_staleness_notice) {
 		$stale_days = isset($staleness['worst_days']) ? (int)$staleness['worst_days'] : 0;
-		$stale_feeds = isset($staleness['feed_count']) ? (int)$staleness['feed_count'] : 0;
+		$stale_feed_lines = !empty($staleness['feeds']) ? \InstagramFeed\BackupCacheMonitor::feed_lines_html($staleness['feeds']) : '';
+		$stale_idle = isset($staleness['displayed_count']) && 0 === (int)$staleness['displayed_count'];
+		$stale_capped = !empty($staleness['capped_count']);
 
 		$title = sprintf(__('Instagram Feed Report for %s', 'instagram-feed'), str_replace(array('http://', 'https://'), '', home_url()));
-		$bold = __('An Instagram Feed on Your Website is Showing Old Posts', 'instagram-feed');
-		$details = '<p>' . sprintf(__('An Instagram feed on your website has not been able to get new posts from Instagram for %d days, so visitors are seeing an old saved copy of your feed. Your website looks normal, which makes this easy to miss, but new Instagram posts will not appear until the connection is fixed.', 'instagram-feed'), $stale_days) . '</p>';
+		if ($stale_idle) {
+			$bold = __('An Instagram Feed on Your Website Is Not Being Shown', 'instagram-feed');
+			$details = '<p>' . esc_html(\InstagramFeed\BackupCacheMonitor::idle_message()) . '</p>';
+		} else {
+			$bold = __('An Instagram Feed on Your Website is Showing Old Posts', 'instagram-feed');
+			$details = '<p>' . sprintf(__('An Instagram feed on your website has not been able to get new posts from Instagram for %d days, so visitors are seeing an old saved copy of your feed. Your website looks normal, which makes this easy to miss, but new Instagram posts will not appear until the connection is fixed.', 'instagram-feed'), $stale_days) . '</p>';
+		}
 
-		if ($stale_feeds > 1) {
-			$details .= '<p>' . sprintf(__('%d feeds on this site are affected.', 'instagram-feed'), $stale_feeds) . '</p>';
+		// Names and page titles are escaped inside feed_lines_html().
+		if ('' !== $stale_feed_lines) {
+			$details .= '<p>' . $stale_feed_lines . ($stale_capped ? ' ' . esc_html(\InstagramFeed\BackupCacheMonitor::capped_message()) : '') . '</p>';
 		}
 
 		$details .= '<p>' . sprintf(__('To check the connection and get it working again, please visit the %sInstagram Feed settings page%s on your website.', 'instagram-feed'), '<a href="' . esc_url($link) . '">', '</a>') . '</p>';
@@ -1828,6 +1838,36 @@ function sbi_send_report_email($staleness = array())
 	ob_get_clean();
 
 	return wp_mail($to_array, $title, $email_body, $headers);
+}
+
+/**
+ * Tells admins why a feed shows its saved copy when no fetch failed, for
+ * example when the Photos, Feed Videos or Reels setting kept no posts
+ * (SMASH-3000). Admin-only: the error report prints only on the admin error box.
+ *
+ * @param object $instagram_feed The feed object.
+ * @param array  $settings       The feed's settings, to tell a filtered feed from an unfiltered one.
+ *
+ * @return void
+ */
+function sbi_maybe_explain_backup_without_failure($instagram_feed, $settings = array())
+{
+	global $sb_instagram_posts_manager;
+
+	if (!$instagram_feed->backup_served_without_failure() || count($instagram_feed->get_post_data()) < 1) {
+		return;
+	}
+
+	$has_filters = isset($settings['media']) && 'all' !== $settings['media'];
+
+	$sb_instagram_posts_manager->maybe_set_display_error('configuration', array(
+		'error_message' => __('Showing saved posts.', 'instagram-feed'),
+		'admin_only' => $has_filters
+			? __('No posts matched this feed\'s filters, so it is showing its saved copy.', 'instagram-feed')
+			: __('Instagram returned no posts for this feed, so it is showing its saved copy.', 'instagram-feed'),
+		'frontend_directions' => '',
+		'backend_directions' => '',
+	));
 }
 
 function sbi_maybe_send_feed_issue_email()

@@ -4,7 +4,7 @@
 Plugin Name: Smash Balloon Instagram Feed
 Plugin URI: https://smashballoon.com/instagram-feed
 Description: Display beautifully clean, customizable, and responsive Instagram feeds.
-Version: 6.17.2
+Version: 6.18.0
 Requires PHP: 7.4
 Author: Smash Balloon
 Author URI: https://smashballoon.com/
@@ -62,7 +62,7 @@ if (!defined('SBI_PLUGIN_NAME')) {
 	define('SBI_PLUGIN_NAME', 'Instagram Feed Free');
 }
 if (!defined('SBIVER')) {
-	define('SBIVER', '6.17.2');
+	define('SBIVER', '6.18.0');
 }
 if ( ! defined( 'SBI_SMASH_USAGE_TRACKING_API_URL' ) ) {
 	define( 'SBI_SMASH_USAGE_TRACKING_API_URL', 'https://usage.smashballoon.com/api' );
@@ -301,6 +301,7 @@ if (!function_exists('sb_instagram_feed_init')) {
 		require_once trailingslashit(SBI_PLUGIN_DIR) . 'admin/SBI_Upgrader.php';
 		require_once trailingslashit(SBI_PLUGIN_DIR) . 'admin/SBI_View.php';
 		require_once trailingslashit(SBI_PLUGIN_DIR) . 'admin/SBI_Support_Tool.php';
+		require_once trailingslashit(SBI_PLUGIN_DIR) . 'admin/SBI_Legacy_Feeds.php';
 
 		$sbi_oembed = new InstagramFeed\Admin\SBI_oEmbeds();
 		$sbi_global_settings = new InstagramFeed\Admin\SBI_Global_Settings();
@@ -334,6 +335,7 @@ if (!function_exists('sb_instagram_feed_init')) {
 		$sbi_onboarding_wizard = new InstagramFeed\admin\SBI_Onboarding_wizard();
 
 		$sbi_support_tool = new InstagramFeed\Admin\SBI_Support_Tool();
+		$sbi_legacy_feeds = new InstagramFeed\Admin\SBI_Legacy_Feeds();
 
 		InstagramFeed\Integrations\Elementor\SBI_Elementor_Base::register();
 		$sbi_divi_handler = new InstagramFeed\Integrations\Divi\SBI_Divi_Handler();
@@ -1221,8 +1223,13 @@ if (!function_exists('sb_instagram_feed_init')) {
 		}
 
 		global $wp_filesystem;
+		// Not set up outside the admin UI (wp-cli `plugin uninstall`, some delete flows).
+		if ( ! $wp_filesystem ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			WP_Filesystem();
+		}
 
-		$wp_filesystem->delete(trailingslashit($upload['basedir']) . trailingslashit('sb-instagram-feed-images'), true);
+		$wp_filesystem && $wp_filesystem->delete(trailingslashit($upload['basedir']) . trailingslashit('sb-instagram-feed-images'), true);
 		// Delete tables.
 		$wpdb->query("DROP TABLE IF EXISTS $posts_table_name");
 		$wpdb->query("DROP TABLE IF EXISTS $feeds_posts_table_name");
@@ -1257,6 +1264,10 @@ if (!function_exists('sb_instagram_feed_init')) {
 		if ($sb_instagram_preserve_settings) {
 			return;
 		}
+
+		// Last Smash Balloon plugin: remove the family's shared nav state and support users (sb-common).
+		$sb_nav = __DIR__ . '/vendor/smashballoon/framework/Packages/Navigation/uninstall.php';
+		file_exists( $sb_nav ) && include $sb_nav;
 
 		// Delete tables.
 		$wpdb->query("DROP TABLE IF EXISTS $posts_table_name");
@@ -1326,6 +1337,23 @@ if (!function_exists('sb_instagram_feed_init')) {
 
 		delete_option('sb_instagram_feed_notices');
 		delete_option('sb_instagram_feed_group_notices');
+
+		// Leftovers the lists above missed. sbi_revoke_platform_data holds a connected account.
+		delete_option('sbi_revoke_platform_data');
+		delete_option('sbi_custom_templates_notice_dismissed');
+		delete_option('sbi_dismiss_critical_notice');
+		delete_option('sb_instagram_error_page');
+		delete_option('sbi_review_consent');
+		delete_option('sbi_theme_styles');
+		delete_option('sbi_one_click_upgrade');
+		delete_option('sbi_plugin_do_activation_redirect');
+		// Deprecated card "Reset to defaults" backup written by the shared Settings page (sb-common).
+		delete_option('sbc_deprecated_backup_instagram');
+		$table_name = $wpdb->prefix . 'options';
+		$wpdb->query($wpdb->prepare("DELETE FROM $table_name WHERE `option_name` LIKE %s", $wpdb->esc_like('sbi_license_status_') . '%'));
+		delete_transient('instagram_feed_dismiss_lite');
+		delete_transient('instagram_feed_rating_notice_waiting');
+		wp_clear_scheduled_hook('sbi_cron_additional_batch');
 	}
 
 	// WordPress runs uninstall.php instead of this callback when the file exists. That file calls this function.
@@ -1364,9 +1392,10 @@ if (!function_exists('sb_instagram_feed_init')) {
 	function sbi_on_delete_blog($tables)
 	{
 		$options = get_option('sb_instagram_settings');
-		$sb_instagram_preserve_settings = $options['sb_instagram_preserve_settings'];
+		$sb_instagram_preserve_settings = is_array($options) && ! empty($options['sb_instagram_preserve_settings']); // a site with no saved settings has nothing to preserve
 		if ($sb_instagram_preserve_settings) {
-			return;
+			// A wpmu_drop_tables filter must hand back the list, or core drops none of the site's tables.
+			return $tables;
 		}
 
 		global $wpdb;

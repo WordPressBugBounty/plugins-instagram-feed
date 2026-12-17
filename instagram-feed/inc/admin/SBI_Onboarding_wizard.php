@@ -135,26 +135,67 @@ class SBI_Onboarding_wizard extends SBI_Feed_Builder
 						]
 
 					],
+					// SMASH-2944: popup shown on Next when a Pro switch is on. Plans are ordered cheapest first.
+					'proPopup' => [
+						'plans' => [
+							'basic' => [
+								'name' => __('Pro Basic', 'instagram-feed'),
+								'url' => 'https://smashballoon.com/checkout?edd_action=add_to_cart&download_id=1722826&edd_options[price_id]=1&discount=50OFF',
+							],
+							'plus' => [
+								'name' => __('Pro Plus', 'instagram-feed'),
+								'url' => 'https://smashballoon.com/checkout?edd_action=add_to_cart&download_id=1722829&edd_options[price_id]=1&discount=50OFF',
+							],
+							'elite' => [
+								'name' => __('Pro Elite', 'instagram-feed'),
+								'url' => 'https://smashballoon.com/checkout?edd_action=add_to_cart&download_id=1722833&edd_options[price_id]=1&discount=50OFF',
+							],
+						],
+						/* translators: 1: features picked, 2: plan name */
+						'titleOne' => __('%1$s comes with %2$s', 'instagram-feed'),
+						/* translators: 1: features picked, 2: plan name */
+						'titleMany' => __('%1$s come with %2$s', 'instagram-feed'),
+						'and' => __('and', 'instagram-feed'),
+						'discount' => __('Lite users get 50% off, applied automatically at checkout.', 'instagram-feed'),
+						/* translators: %s: plan name */
+						'upgrade' => __('Upgrade to %s', 'instagram-feed'),
+						'continue' => __('Continue with Lite', 'instagram-feed'),
+						/* translators: 1: features picked, 2: plan name */
+						'successOne' => __('Ready to add %1$s? It comes with %2$s', 'instagram-feed'),
+						/* translators: 1: features picked, 2: plan name */
+						'successMany' => __('Ready to add %1$s? They come with %2$s', 'instagram-feed'),
+						'successDescription' => __('You turned it on in setup, so it\'s one step away. Lite users get 50% off, applied automatically at checkout.', 'instagram-feed'),
+						'successDescriptionMany' => __('You turned them on in setup, so they\'re one step away. Lite users get 50% off, applied automatically at checkout.', 'instagram-feed'),
+					],
 					'proFeaturesList' => [
 						[
 							'heading' => __('Hashtag Feeds', 'instagram-feed'),
 							'description' => __('Display Instagram posts that have a particular hashtag', 'instagram-feed'),
-							'uncheck' => true,
-							'active' => false,
+							'color' => 'green',
+							'slug' => 'hashtag',
+							'plan' => 'plus',
+							'plural' => true,
+							'img' => SBI_BUILDER_URL . 'assets/img/extensions-popup/hashtags.jpg',
 							'icon' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 9H20" stroke="#8C8F9A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15H20" stroke="#8C8F9A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 3L8 21" stroke="#8C8F9A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3L14 21" stroke="#8C8F9A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 						],
 						[
 							'heading' => __('Tagged Feeds', 'instagram-feed'),
 							'description' => __('Show Instagram posts that you have been tagged in', 'instagram-feed'),
-							'uncheck' => true,
-							'active' => false,
+							'color' => 'green',
+							'slug' => 'tagged',
+							'plan' => 'elite',
+							'plural' => true,
+							'img' => SBI_BUILDER_URL . 'assets/img/extensions-popup/tagged.jpg',
 							'icon' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16Z" stroke="#696D80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 8.00036V13.0004C16 13.796 16.3161 14.5591 16.8787 15.1217C17.4413 15.6843 18.2044 16.0004 19 16.0004C19.7957 16.0004 20.5587 15.6843 21.1213 15.1217C21.6839 14.5591 22 13.796 22 13.0004V12.0004C21.9999 9.74339 21.2362 7.55283 19.8333 5.78489C18.4303 4.01694 16.4706 2.77558 14.2726 2.26265C12.0747 1.74973 9.76794 1.9954 7.72736 2.95972C5.68677 3.92405 4.03241 5.55031 3.03327 7.57408C2.03413 9.59785 1.74898 11.9001 2.22418 14.1065C2.69938 16.3128 3.90699 18.2936 5.65064 19.7266C7.39429 21.1597 9.57144 21.9607 11.8281 21.9995C14.0847 22.0383 16.2881 21.3126 18.08 19.9404" stroke="#696D80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 						],
 						[
 							'heading' => __('Lightbox', 'instagram-feed'),
 							'description' => __('View photos and videos in a popup lightbox directly on your site', 'instagram-feed'),
-							'uncheck' => true,
-							'active' => false,
+							'color' => 'green',
+							'slug' => 'lightbox',
+							'plan' => 'basic',
+							'plural' => false,
+							'img' => SBI_BUILDER_URL . 'assets/img/extensions-popup/lightbox.jpg',
 							'icon' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 3H5C4.46957 3 3.96086 3.21071 3.58579 3.58579C3.21071 3.96086 3 4.46957 3 5V8M21 8V5C21 4.46957 20.7893 3.96086 20.4142 3.58579C20.0391 3.21071 19.5304 3 19 3H16M16 21H19C19.5304 21 20.0391 20.7893 20.4142 20.4142C20.7893 20.0391 21 19.5304 21 19V16M3 16V19C3 19.5304 3.21071 20.0391 3.58579 20.4142C3.96086 20.7893 4.46957 21 5 21H8" stroke="#696D80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 						],
 					]
@@ -208,13 +249,12 @@ class SBI_Onboarding_wizard extends SBI_Feed_Builder
 					'heading' => __('Awesome. You are all set up!', 'instagram-feed'),
 					'description' => __('Here\'s an overview of everything that is set up', 'instagram-feed'),
 					'upgradeContent' => [
-						'heading' => __('Upgrade to unlock hashtag feeds, tagged feeds, a popup lightbox and more', 'instagram-feed'),
-						'description' => __('To unlock these features and much more, upgrade to Pro and enter your license key below.', 'instagram-feed'),
+						'heading' => __('Upgrade to Pro for a popup lightbox, captions, likes and new layouts for your feed', 'instagram-feed'),
+						'description' => __('All of that comes with Pro Basic. Want hashtag feeds too? They come with Pro Plus, and tagged and shoppable feeds come with Pro Elite.', 'instagram-feed'),
 						'button' => [
-							'text' => __('Upgrade to Instagram Feed Pro', 'instagram-feed'),
+							'text' => __('See Pro plans', 'instagram-feed'),
 							'link' => 'https://smashballoon.com/instagram-feed/instagram-lite-upgrade/?license_key&upgrade=true&utm_campaign=instagram-free&utm_source=setup&utm_medium=upgrade-license'
 						],
-						'upgradeCouppon' => 'Upgrade today and save 50% on a Pro License! (auto-applied at checkout)',
 						'banner' => SBI_BUILDER_URL . 'assets/img/success-banner.jpg',
 
 						'upgradeFeaturesList' => [
@@ -250,6 +290,18 @@ class SBI_Onboarding_wizard extends SBI_Feed_Builder
 				$data['steps'][$key_cf_ft]['featuresList'] = $new_features_lit;
 			}
 		}
+
+		// Skip the install-plugins step when it has nothing to offer: every recommended plugin is installed,
+		// or this user cannot install plugins (process_wizard_data() would drop the picks).
+		$can_install = current_user_can('install_plugins');
+		$data['steps'] = array_values(
+			array_filter(
+				$data['steps'],
+				function ($step) use ($can_install) {
+					return $step['id'] !== 'install-plugins' || ($can_install && ! empty($step['pluginsList']));
+				}
+			)
+		);
 
 		return $data;
 	}
@@ -433,7 +485,7 @@ class SBI_Onboarding_wizard extends SBI_Feed_Builder
 	{
 		$features_list = [];
 		$smash_plugin_list = self::get_smash_plugins_list();
-		if (isset($smash_plugin_list['plugins']) && sizeof($smash_plugin_list['plugins']) > 0) {
+		if (! empty($smash_plugin_list['text'])) { // Only when at least one sibling feed plugin is left to install.
 			$description_plugins = implode(', ', $smash_plugin_list['text']);
 			$search = ',';
 			$description_plugins_text = strrev(preg_replace(strrev("/$search/"), strrev(' and '), strrev($description_plugins), 1));

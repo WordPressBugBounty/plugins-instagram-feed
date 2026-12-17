@@ -65,9 +65,9 @@ abstract class SB_Controls_Base
 		>
 
 			<div class="sb-control-elem-overlay"
-				 :role="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? 'button' : null"
-				 :tabindex="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? 0 : null"
-				 :aria-label="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? (control.heading + ' (' + genericText.learnMore + ')') : null"
+				 :role="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) && (control.heading || control.label) ? 'button' : null"
+				 :tabindex="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) && (control.heading || control.label) ? 0 : null"
+				 :aria-label="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) && (control.heading || control.label) ? ((control.heading || control.label) + ' (' + genericText.learnMore + ')') : null"
 				 v-show="control.condition != undefined || control.checkExtension != undefined || control.checkExtensionDimmed != undefined  ? !checkControlCondition(control.condition, control.checkExtension, control.checkExtensionDimmed) : false"
 				 @click.prevent.default="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? (control.utmLink != undefined ? window.open(control.utmLink, '_blank') : viewsActive.extensionsPopupElement = control.checkExtensionPopup) : false"
 				 @keydown.enter.prevent.default="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? (control.utmLink != undefined ? window.open(control.utmLink, '_blank') : viewsActive.extensionsPopupElement = control.checkExtensionPopup) : false"

@@ -68,8 +68,7 @@ class SBI_Feed_Settings_Service
 
 		$feeds = array();
 		foreach ((array) $rows as $row) {
-			$settings = json_decode($row['settings'], true);
-			$settings = is_array($settings) ? $settings : array();
+			$settings = SBI_Feed_Saver::decode_settings($row['settings']);
 			$feeds[]  = array(
 				'id'            => (int) $row['id'],
 				'feed_name'     => (string) $row['feed_name'],

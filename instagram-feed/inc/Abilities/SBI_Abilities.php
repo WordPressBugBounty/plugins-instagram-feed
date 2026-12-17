@@ -207,7 +207,8 @@ class SBI_Abilities
 	 *      context all apply exactly as the caller sent them), drop the writes,
 	 *      re-slice the caller's requested page from the filtered set, and
 	 *      recompute X-WP-Total, X-WP-TotalPages and the Link header from it.
-	 * Behaviour is identical when the gate is on or the route does not match.
+	 * Behaviour is identical when the gate is on, the route does not match, or
+	 * the response is an error (4xx/5xx bodies pass through with their keys).
 	 *
 	 * @param \WP_HTTP_Response $response
 	 * @param \WP_REST_Server   $server
@@ -219,6 +220,7 @@ class SBI_Abilities
 		if (
 			$this->rebuilding
 			|| !$response instanceof \WP_HTTP_Response
+			|| $response->get_status() >= 400 // Error bodies are {code,message,data}, not a list.
 			|| !$this->is_discovery_route($request)
 			|| SBI_Write_Gate::is_enabled()
 		) {
@@ -232,7 +234,8 @@ class SBI_Abilities
 		}
 
 		$data = $response->get_data();
-		if (!is_array($data)) {
+		// Not a list (e.g. a WP_Error body keyed code/message/data): leave it untouched.
+		if (!is_array($data) || array_values($data) !== $data) {
 			return $response;
 		}
 		$headers = $response->get_headers();

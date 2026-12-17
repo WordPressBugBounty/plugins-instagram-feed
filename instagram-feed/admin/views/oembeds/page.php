@@ -8,7 +8,7 @@
 
 do_action('sbi_header_notices');
 ?>
-<div id="sbi-oembeds" class="sbi-oembeds">
+<div id="sbi-oembeds" class="sbi-oembeds" v-cloak>
 	<?php
 	InstagramFeed\SBI_View::render('sections.header');
 	InstagramFeed\SBI_View::render('oembeds.content');

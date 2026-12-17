@@ -30,8 +30,8 @@
                         {{genericText.liteFeedUsersAutoApply}}
                     </span>
                     <span class="sbi-cta-btn">
-                        <a :href="upgradeUrl" class="sbi-btn-blue" target="_blank">
-                            {{genericText.tryDemo}}
+                        <a :href="footerUpgradeUrl" class="sbi-btn-blue" target="_blank">
+                            {{genericText.seeProPlans}}
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
                                  xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                                 <path d="M0.166016 10.6584L8.99102 1.83341H3.49935V0.166748H11.8327V8.50008H10.166V3.00841L1.34102 11.8334L0.166016 10.6584Z"

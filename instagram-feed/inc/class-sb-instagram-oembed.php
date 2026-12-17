@@ -219,7 +219,7 @@ class SB_Instagram_Oembed // phpcs:ignore PSR1.Classes.ClassDeclaration.MissingN
 			return $provider;
 		}
 
-		if (strpos($provider, 'instagram_oembed') !== false) {
+		if (self::is_graph_oembed_provider($provider)) {
 			if (strpos($url, '?') !== false) {
 				$exploded = explode('?', $url);
 				if (isset($exploded[1])) {
@@ -230,6 +230,51 @@ class SB_Instagram_Oembed // phpcs:ignore PSR1.Classes.ClassDeclaration.MissingN
 		}
 
 		return $provider;
+	}
+
+	/**
+	 * Whether a provider URL is the Graph API Instagram oEmbed endpoint.
+	 *
+	 * Only https://graph.facebook.com/[vN.N/]instagram_oembed receives the access
+	 * token. The URL is parsed, not substring-matched, so other hosts, paths, user
+	 * info and ports fail.
+	 *
+	 * @param string $provider Provider URL passed to the oembed_fetch_url filter.
+	 *
+	 * @return bool
+	 *
+	 * @since SMASH-2971
+	 */
+	public static function is_graph_oembed_provider($provider)
+	{
+		if (!is_string($provider) || $provider === '') {
+			return false;
+		}
+
+		// Parsers disagree on backslashes, whitespace and control characters, so refuse them.
+		if (preg_match('/[\x00-\x20\x7F\\\\]/', $provider) === 1) {
+			return false;
+		}
+
+		$parts = wp_parse_url($provider);
+		if (!is_array($parts)) {
+			return false;
+		}
+
+		if (
+			!isset($parts['scheme'], $parts['host'], $parts['path'])
+			|| isset($parts['user'])
+			|| isset($parts['pass'])
+			|| isset($parts['port'])
+		) {
+			return false;
+		}
+
+		if (strtolower($parts['scheme']) !== 'https' || strtolower($parts['host']) !== 'graph.facebook.com') {
+			return false;
+		}
+
+		return preg_match('#^(/v\d+(\.\d+)?)?/instagram_oembed$#', $parts['path']) === 1;
 	}
 
 	/**

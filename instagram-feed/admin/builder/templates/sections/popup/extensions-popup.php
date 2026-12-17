@@ -19,9 +19,7 @@
 
         <div class="sbi-fb-extpp-content">
             <div class="sbi-fb-extpp-title">
-                <span class="sbi-fb-extpp-title-text">{{extensionsPopup[viewsActive.extensionsPopupElement].featureName}} {{genericText.isA}}</span>
-                <div class="sbi-fb-extpp-pro-badge"><span>{{genericText.pro}}</span></div>
-                <span class="sbi-fb-extpp-title-text">{{genericText.proFeature}}</span>
+                <span class="sbi-fb-extpp-title-text">{{extensionsPopup[viewsActive.extensionsPopupElement].title}}</span>
             </div>
             <p class="sbi-fb-extpp-description">{{extensionsPopup[viewsActive.extensionsPopupElement].description}}</p>
         </div>
@@ -29,7 +27,7 @@
         <div class="sbi-fb-extpp-buttons">
             <a class="sbi-fb-extpp-upgrade-btn"
                :href="extensionsPopup[viewsActive.extensionsPopupElement].buyUrl" target="_blank">
-                <span>{{genericText.upgradeToPro}}</span>
+                <span>{{extensionsPopup[viewsActive.extensionsPopupElement].buttonText}}</span>
                 <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                     <path d="M7.5 5L12.5 10L7.5 15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>

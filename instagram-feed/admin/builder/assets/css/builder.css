@@ -1898,6 +1898,44 @@ Source Screen
         0px 26.74px 77.29px 0px rgba(0, 0, 0, 0.11);
 }
 
+/* Short screens: smaller illustration and a viewport-based cap so the 50% OFF footer stays in view. */
+@media (max-height: 760px) {
+    .sbi-fb-extensions-pp-ctn .sbi-fb-popup-inside.sbi-fb-extensions-popup {
+        max-height: calc(100vh - 70px);
+    }
+
+    .sbi-fb-extensions-popup .sbi-fb-extpp-illustration {
+        height: 140px;
+        padding-top: 10px;
+    }
+
+    .sbi-fb-extensions-popup .sbi-fb-extpp-illustration img {
+        height: 120px;
+    }
+}
+
+/* Phones: same title block on every popup, one-line upgrade label, even side padding on the 50% OFF strip. */
+@media (max-width: 767px) {
+    /* The longest plan titles need three lines on a phone, so every title block reserves three. */
+    .sbi-fb-extensions-popup .sbi-fb-extpp-title {
+        font-size: 20px;
+        min-height: 3.6em;
+    }
+
+    .sbi-fb-extensions-popup .sbi-fb-extpp-title-text {
+        font-size: 20px;
+    }
+
+    .sbi-fb-extensions-popup .sbi-fb-extpp-upgrade-btn {
+        padding: 12px;
+    }
+
+    .sbi-fb-extensions-popup .sbi-fb-extpp-footer {
+        padding: 16px 20px 20px;
+        margin-top: 16px;
+    }
+}
+
 .sbi-fb-extensions-popup .sbi-fb-popup-cls {
     position: absolute;
     top: 14px;
@@ -1958,6 +1996,9 @@ Source Screen
     flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 10px;
+    /* Same two-line title block on every popup, so short and long plan titles line up. */
+    min-height: 2.4em;
+    font-size: 24px;
 }
 
 .sbi-fb-extpp-title-text {
@@ -1967,6 +2008,7 @@ Source Screen
     color: #141B38;
     letter-spacing: -0.24px;
     line-height: 1.2;
+    text-wrap: balance;
 }
 
 .sbi-fb-extpp-pro-badge {
@@ -2094,7 +2136,7 @@ Source Screen
 .sbi-fb-extpp-footer {
     background: linear-gradient(180deg, #FFFFFF 0%, #FFF7E5 100%);
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
     padding: 20px 0 24px;
     margin-top: 20px;
@@ -2114,6 +2156,7 @@ Source Screen
     font-size: 14px;
     line-height: 1.6;
     max-width: 316px;
+    text-wrap: balance;
 }
 
 .sbi-fb-extpp-footer-bold {
@@ -2135,6 +2178,7 @@ Source Screen
     border-radius: 4px;
     font-weight: 700;
     line-height: 1.35;
+    white-space: nowrap;
     animation: sbi-shimmer 2s ease-in-out infinite;
 }
 
@@ -6410,6 +6454,20 @@ body #sbi_lightbox.sbi_lightbox:not(.sbi-lightbox-dummy-ctn) {
     cursor: auto;
 }
 
+/* SMASH-2944: onboarding Pro features plan popup */
+.sbi-onboarding-pro-pp .sbi-fb-extpp-description,
+.sbi-onboarding-pro-pp .sbi-fb-extpp-demo-btn {
+    color: #434960;
+}
+
+.sbi-onboarding-pro-pp .sbi-fb-extpp-demo-btn:hover {
+    color: #141B38;
+}
+
+.sbi-fb-extpp-buttons.sbi-onboarding-pro-pp-btns {
+    padding-bottom: 32px;
+}
+
 .sb-onboarding-wizard-elem-toggle > div:before,
 .sb-onboarding-wizard-elem-toggle > button:before {
     content: '';
@@ -6825,29 +6883,19 @@ body #sbi_lightbox.sbi_lightbox:not(.sbi-lightbox-dummy-ctn) {
     position: relative;
 }
 
-.sb-onboarding-wizard-upgrade-off {
-    padding: 12px 20px;
-    display: grid;
-    grid-template-columns: 50px calc(100% - 50px);
-    background: #FFDF99;
-    margin-top: 18px;
-    border-radius: 4px;
-}
+/* Stack the success-screen upgrade banner on phones so the text gets the full width. */
+@media (max-width: 600px) {
+    .sb-onboarding-wizard-upgrade-ctn {
+        grid-template-columns: 100%;
+    }
 
-.sb-onboarding-wizard-upgrade-off div {
-    display: flex;
-    width: 35px;
-    height: 35px;
-    justify-content: center;
-    align-items: center;
-}
+    .sb-onboarding-wizard-upgrade-text {
+        padding: 24px 20px;
+    }
 
-.sb-onboarding-wizard-upgrade-off div svg {
-    float: left;
-}
-
-.sb-onboarding-wizard-upgrade-off span {
-    color: #331F00;
+    .sb-onboarding-wizard-upgrade-banner img {
+        border-radius: 0 0 5px 5px;
+    }
 }
 
 .sb-onboarding-wizard-close {

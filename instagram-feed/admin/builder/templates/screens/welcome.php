@@ -27,6 +27,7 @@
 	</div>
 	<?php
 	include_once SBI_BUILDER_DIR . 'templates/sections/empty-state.php';
+	include_once SBI_BUILDER_DIR . 'templates/sections/legacy-turned-off.php';
 	include_once SBI_BUILDER_DIR . 'templates/sections/feeds-list.php';
 	?>
 	<div v-if="licenseType == 'free'" class="sbi-fb-fs">

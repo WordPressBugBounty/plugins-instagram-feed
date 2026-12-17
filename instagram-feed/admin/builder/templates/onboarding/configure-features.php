@@ -34,7 +34,7 @@
 			</div>
 			<div class="sb-onboarding-wizard-elem-toggle">
 				<button type="button" role="switch"
-						:aria-checked="switcherOnboardingWizardCheckActive(feature) ? 'true' : 'false'"
+						:aria-checked="String(switcherOnboardingWizardCheckActive(feature)) === 'true' ? 'true' : 'false'"
 						:aria-label="feature?.heading"
 						:aria-describedby="feature?.description !== undefined ? 'feature-desc-' + idx : null"
 						:data-color="feature?.color" :data-active="switcherOnboardingWizardCheckActive(feature)"
@@ -63,7 +63,7 @@
 			</div>
 			<div class="sb-onboarding-wizard-elem-toggle">
 				<button type="button" role="switch"
-						:aria-checked="switcherOnboardingWizardCheckActive(feature) ? 'true' : 'false'"
+						:aria-checked="switcherOnboardingWizardCheckActive(feature) === 'true' ? 'true' : 'false'"
 						:aria-label="feature?.heading"
 						:aria-describedby="feature?.description !== undefined ? 'profeature-desc-' + idx : null"
 						:data-color="feature?.color" :data-active="switcherOnboardingWizardCheckActive(feature)"
@@ -80,5 +80,7 @@
 	<button class="sb-btn sbi-btn-grey sb-btn-wizard-back" v-html="'Back'"
 			@click.prevent.default="previousWizardStep"></button>
 	<button class="sb-btn sbi-btn-blue sb-btn-wizard-next" v-html="'Next'"
-			@click.prevent.default="nextWizardStep"></button>
+			@click.prevent.default="proFeaturesNext"></button>
 </div>
+
+<?php include SBI_BUILDER_DIR . 'templates/onboarding/pro-features-popup.php'; ?>

@@ -70,24 +70,23 @@ class SBI_Connect_Bootstrap
 		}
 
 		// Never restate free's own connect fields (AgDR-9004 req. 1): derive them
-		// from SBI_Source::get_connection_urls(true)['business'], built HERE in
+		// from SBI_Source::get_connection_urls()['business'], built HERE in
 		// the admin's browser session — never in the REST call — so `v`,
 		// `wordpress_user` and the nonce can never drift from what the plugin's
 		// own Connect button sends (AgDR-9005 §5). This also mints a FRESH
 		// session nonce, same as processIFConnect() in
 		// admin/builder/assets/js/add-source.js.
-		$connection_urls = \InstagramFeed\Builder\SBI_Source::get_connection_urls(true);
+		$connection_urls = \InstagramFeed\Builder\SBI_Source::get_connection_urls();
 		$business        = $connection_urls['business'];
 		$fields          = array(
 			'wordpress_user' => $business['wordpress_user'],
 			'v'              => $business['v'],
 			'vn'             => $business['vn'],
 			'sbi_con'        => $business['sbi_con'],
-			// Return to the SETTINGS page (its own maybe_source_connection_data()
-			// pass + sources list), so the admin watches the account get added
-			// where accounts are managed — not in the feed list. Same behaviour
-			// as the Settings page's own Connect button (get_connection_urls(true)).
-			'state'          => "{'{url=" . $connection_urls['stateURL'] . "}'}",
+			// Return to the feed builder: its maybe_source_connection_data()
+			// pass shows the account picker. The shared Settings page has no
+			// OAuth return handler.
+			'state'          => "{'{url=" . admin_url('admin.php?page=sbi-feed-builder') . "}'}",
 		);
 
 		header('Content-Type: text/html; charset=' . get_option('blog_charset'));

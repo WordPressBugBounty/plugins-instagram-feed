@@ -152,6 +152,9 @@ $feeds_list = SBI_Feed_Builder::get_feed_list();
 										:</strong>
 
 									<?php foreach ($feed['settings']['sources'] as $connected_account) :
+										if (!is_array($connected_account)) {
+											continue; // A row left by an earlier foreign import can hold a bare id here.
+										}
 										$connect_type = isset($connected_account['connect_type']) ? $connected_account['connect_type'] : 'personal';
 										$account_type = $connect_type === 'business_basic' ? 'Business Basic' : ($connect_type === 'business_advanced' ? 'Business Advanced' : 'Personal');
 										?>

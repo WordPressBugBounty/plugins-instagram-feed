@@ -2558,8 +2558,12 @@ msgstr ""
 msgid "Select Feed Type"
 msgstr ""
 
-#: inc/Builder/SBI_Feed_Builder.php:399
-msgid "Select one or more feed types. You can add or remove them later."
+#: inc/Builder/SBI_Feed_Builder.php:401
+msgid "Choose a feed type. You can change it later."
+msgstr ""
+
+#: inc/Builder/SBI_Feed_Builder.php:402
+msgid "With Pro Plus, you can combine several feed types in one feed."
 msgstr ""
 
 #: inc/Builder/SBI_Feed_Builder.php:400

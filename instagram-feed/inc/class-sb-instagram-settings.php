@@ -57,6 +57,21 @@ class SB_Instagram_Settings
 	protected $transient_name;
 
 	/**
+	 * The feed ID the shortcode, block or widget asked for when that feed does
+	 * not exist, otherwise 0.
+	 *
+	 * @var int
+	 */
+	protected $requested_feed_id = 0;
+
+	/**
+	 * Whether the shortcode, block or widget has a feed attribute with nothing in it.
+	 *
+	 * @var bool
+	 */
+	protected $feed_id_is_empty = false;
+
+	/**
 	 * SB_Instagram_Settings constructor.
 	 *
 	 * Overwritten in the Pro version.
@@ -66,7 +81,13 @@ class SB_Instagram_Settings
 	 */
 	public function __construct($atts, $db, $preview_settings = false)
 	{
-		if (empty($atts['feed'])) {
+		// The default feed 1 added below is not a feed the page asked for.
+		$feed_id_asked_for = !empty($atts['feed']);
+
+		// `feed=` with nothing after it is a feed ID that is missing, not a plain shortcode.
+		$feed_id_is_empty = empty($preview_settings) && empty($atts['customizer']) && self::has_empty_feed_att($atts);
+
+		if (empty($atts['feed']) && !$feed_id_is_empty) {
 			$sbi_statuses = get_option('sbi_statuses', array());
 			if (empty($sbi_statuses['support_legacy_shortcode'])) {
 				if (empty($atts)) {
@@ -81,6 +102,12 @@ class SB_Instagram_Settings
 		$this->connected_accounts_in_feed = array();
 		$this->atts = $this->filter_atts_for_legacy($atts);
 		$this->db = $db;
+
+		if ($feed_id_is_empty) {
+			$this->feed_id_is_empty = true;
+			$this->settings = array();
+			return array();
+		}
 
 		if (!empty($atts['feed']) && $atts['feed'] !== 'legacy') {
 			$this->settings = SB_Instagram_Settings::get_settings_by_feed_id($atts['feed'], $preview_settings);
@@ -100,6 +127,7 @@ class SB_Instagram_Settings
 					$this->settings[$key] = $value;
 				}
 			} else {
+				$this->requested_feed_id = $feed_id_asked_for ? (int)$atts['feed'] : 0;
 				return array();
 			}
 		}
@@ -1190,6 +1218,119 @@ class SB_Instagram_Settings
 	public function get_settings()
 	{
 		return $this->settings;
+	}
+
+	/**
+	 * The feed ID that was asked for but does not exist.
+	 *
+	 * @return int 0 when no feed ID was asked for, or the feed exists.
+	 *
+	 * @since SMASH-3001
+	 */
+	public function get_requested_feed_id()
+	{
+		return $this->requested_feed_id;
+	}
+
+	/**
+	 * Whether the feed attribute was given with no value.
+	 *
+	 * @return bool
+	 *
+	 * @since SMASH-3001
+	 */
+	public function feed_id_is_empty()
+	{
+		return $this->feed_id_is_empty;
+	}
+
+	/**
+	 * Whether the shortcode attributes hold a feed attribute with nothing after the equals sign.
+	 *
+	 * WordPress reads `feed=` as the positional value "feed=", `feed=""` or `feed=''`
+	 * as a feed attribute that is an empty string, and `feed= num=6` as the feed "num=6". A shortcode with no feed attribute at
+	 * all is not this case.
+	 *
+	 * @param array $atts The shortcode attributes.
+	 *
+	 * @return bool
+	 *
+	 * @since SMASH-3001
+	 */
+	public static function has_empty_feed_att($atts)
+	{
+		if (!is_array($atts)) {
+			return false;
+		}
+		if (isset($atts['feed']) && is_string($atts['feed'])) {
+			$feed = trim($atts['feed']);
+			// `feed= num=6` is read as feed "num=6": the number was deleted and the next attribute moved up.
+			if ($feed === '' || preg_match('/^[\w-]+\s*=/', $feed)) {
+				return true;
+			}
+		}
+		foreach ($atts as $key => $value) {
+			if (is_int($key) && is_string($value) && preg_match('/^feed\s*=$/i', trim($value))) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The admin-only block shown in place of a feed that can't be built.
+	 *
+	 * Visitors get the same markup with the plugin stylesheet hiding it. The
+	 * text names the missing feed, says that no legacy feed is shown in its
+	 * place, and points admins at the page that lists every use of a missing
+	 * feed.
+	 *
+	 * @param int  $feed_id          The feed ID that doesn't exist, or 0 when none was asked for.
+	 * @param bool $feed_id_is_empty Whether the feed attribute was there with no value.
+	 *
+	 * @return string
+	 *
+	 * @since SMASH-3001
+	 */
+	public static function get_missing_feed_error_html($feed_id, $feed_id_is_empty = false)
+	{
+		$feed_id = (int)$feed_id;
+		$is_admin = current_user_can('manage_instagram_feed_options');
+
+		// phpcs:disable Generic.Files.LineLength.TooLong -- translatable strings stay in one piece.
+		if ($feed_id_is_empty) {
+			$message = __('Error: This feed has no feed ID.', 'instagram-feed');
+			$detail = __('A shortcode, block or widget on this page has a feed ID with nothing in it, so no feed is shown here. The legacy feed is not shown in its place.', 'instagram-feed');
+			$next = __('The shortcode, block or widget needs a feed number. Edit it to use a feed that exists, or go to the Instagram Feed settings page to create one.', 'instagram-feed');
+		} elseif ($feed_id > 0) {
+			/* translators: %s: feed ID */
+			$message = sprintf(__('Error: No feed with the ID %s found.', 'instagram-feed'), $feed_id);
+			/* translators: %s: feed ID */
+			$detail = sprintf(__('This page uses feed %s, but that feed does not exist, so no feed is shown here. It may have been deleted. The legacy feed is not shown in its place.', 'instagram-feed'), $feed_id);
+			$next = __('Edit the shortcode, block or widget to use a feed that exists, or go to the Instagram Feed settings page to create one.', 'instagram-feed');
+		} else {
+			$message = __('Error: No feed found.', 'instagram-feed');
+			$detail = '';
+			$next = __('Please go to the Instagram Feed settings page to create a feed.', 'instagram-feed');
+		}
+		// phpcs:enable Generic.Files.LineLength.TooLong
+
+		ob_start();
+		?>
+		<div id="sbi_mod_error" <?php echo $is_admin ? 'style="display: block;"' : ''; ?>>
+			<span><?php esc_html_e('This error message is only visible to WordPress admins', 'instagram-feed'); ?></span><br/>
+			<p><strong><?php echo esc_html($message); ?></strong></p>
+			<?php if ($detail !== '') : ?>
+				<p><?php echo esc_html($detail); ?></p>
+			<?php endif; ?>
+			<p><?php echo esc_html($next); ?></p>
+			<?php if ($is_admin && ($feed_id > 0 || $feed_id_is_empty)) : ?>
+				<p><a href="<?php echo esc_url(admin_url('admin.php?page=sbi-legacy-feeds')); ?>"><?php esc_html_e('Find every page that uses a feed that does not exist', 'instagram-feed'); ?></a></p>
+			<?php endif; ?>
+		</div>
+		<?php
+		return ob_get_clean();
 	}
 
 	/**

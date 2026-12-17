@@ -882,11 +882,11 @@ class SBI_Customize_Tab
 			],
 			[
 				'type' => 'checkbox',
-				'id' => 'showlikes',
+				'id' => 'hoverstate',
 				'label' => __('Hover State', 'instagram-feed'),
 				'labelStrong' => 'true',
 				'checkExtensionDimmed' => 'postStyling',
-				'checkExtensionPopup' => 'postStyling',
+				'checkExtensionPopup' => 'hoverState',
 				'separator' => 'bottom',
 				'disabledInput' => true,
 				'options' => [
@@ -1156,7 +1156,6 @@ class SBI_Customize_Tab
 	public static function get_customize_lightbox_controls()
 	{
 		return [
-
 			[
 				'type' => 'separator',
 				'checkExtensionDimmed' => 'lightbox',
@@ -1165,57 +1164,40 @@ class SBI_Customize_Tab
 				'bottom' => 5,
 			],
 			[
-				'type' => 'heading',
-				'heading' => __('Color', 'instagram-feed'),
+				// Display only: a fake id that is never saved, shown on like Pro's default (undefined == null).
+				'type' => 'switcher',
+				'id' => 'fakelightboxenable',
+				'label' => __('Enable', 'instagram-feed'),
+				'reverse' => 'true',
+				'stacked' => 'true',
 				'checkExtensionDimmed' => 'lightbox',
 				'checkExtensionPopup' => 'lightbox',
-			],
-			[
-				'type' => 'colorpicker',
-				'id' => 'fakecolorpicker',
-				'icon' => 'background',
-				'layout' => 'half',
-				'strongHeading' => 'false',
-				'checkExtensionDimmed' => 'lightbox',
-				'checkExtensionPopup' => 'lightbox',
-				'heading' => __('Background', 'instagram-feed'),
-				'stacked' => 'true'
-			],
-			[
-				'type' => 'colorpicker',
-				'id' => 'fakecolorpicker',
-				'icon' => 'text',
-				'layout' => 'half',
-				'strongHeading' => 'false',
-				'checkExtensionDimmed' => 'lightbox',
-				'checkExtensionPopup' => 'lightbox',
-				'heading' => __('Text', 'instagram-feed'),
-				'stacked' => 'true'
-			],
-			[
-				'type' => 'colorpicker',
-				'id' => 'fakecolorpicker',
-				'icon' => 'link',
-				'layout' => 'half',
-				'strongHeading' => 'false',
-				'checkExtensionDimmed' => 'lightbox',
-				'checkExtensionPopup' => 'lightbox',
-				'heading' => __('Link Color', 'instagram-feed'),
-				'stacked' => 'true'
+				'options' => [
+					'enabled' => null,
+					'disabled' => false
+				]
 			],
 			[
 				'type' => 'separator',
-				'checkExtensionDimmed' => 'lightbox',
-				'checkExtensionPopup' => 'lightbox',
-				'top' => 30,
-				'bottom' => 10,
+				'top' => 20,
+				'bottom' => 5,
 			],
 			[
-				'type' => 'heading',
+				'type' => 'switcher',
+				'id' => 'lightboxcomments',
+				'switcherTop' => true,
 				'heading' => __('Comments', 'instagram-feed'),
 				'tooltip' => __('Display comments for your posts inside the lightbox. Comments are only available for User feeds from Business accounts.', 'instagram-feed'),
+				'stacked' => 'true',
+				'labelStrong' => 'true',
+				'layout' => 'half',
+				'reverse' => 'true',
 				'checkExtensionDimmed' => 'lightbox',
 				'checkExtensionPopup' => 'lightbox',
+				'options' => [
+					'enabled' => true,
+					'disabled' => false
+				]
 			],
 			[
 				'type' => 'number',

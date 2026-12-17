@@ -325,7 +325,7 @@ class SBI_Feed_Saver_Manager
 		if (isset($_POST['feedID']) && isset($_POST['previewSettings'])) {
 			$feed_id = sanitize_key($_POST['feedID']);
 			$preview_settings = $_POST['previewSettings'];
-			$feed_name = sanitize_text_field(wp_unslash($_POST['feedName']));
+			$feed_name = isset($_POST['feedName']) ? sanitize_text_field(wp_unslash($_POST['feedName'])) : '';
 
 			if (isset($_POST['moderationShoppableMode']) && $_POST['moderationShoppableMode']) {
 				$preview_settings['num'] = 10;
@@ -423,17 +423,44 @@ class SBI_Feed_Saver_Manager
 			'message' => ''
 		);
 
+		// Every Instagram export carries an Instagram feed type (user, hashtag, tagged or mixed, a comma list on older
+		// feeds) and videotypes, which get_feed_settings() merges in from settings_defaults() since 6.0. Other Smash
+		// Balloon exports carry `type` too (Facebook: an array of post types, X: "hashtag", YouTube: "search"), but no
+		// other plugin writes videotypes, so both together mark an Instagram feed export.
+		$types = is_array($settings_data) && isset($settings_data['type']) && is_string($settings_data['type']) ? array_map('trim', explode(',', $settings_data['type'])) : array();
+		if (!$types || array_diff($types, array('user', 'hashtag', 'tagged', 'mixed')) || !array_key_exists('videotypes', $settings_data)) {
+			$return['message'] = __('This file is not an Instagram feed export.', 'instagram-feed');
+			return $return;
+		}
+
 		if (empty($settings_data['sources'])) {
 			$return['message'] = __('No feed source is included. Cannot upload feed.', 'instagram-feed');
 			return $return;
 		}
 
 		$sources = $settings_data['sources'];
+		// get_export_json() writes an array keyed by account id (SBI_Feed_Saver::get_feed_settings()). A hand-edited
+		// file may list account ids instead, as a comma separated string (the feed's own `id` format) or a plain list.
+		if (!is_array($sources)) {
+			$sources = is_string($sources) ? array_filter(array_map('trim', explode(',', $sources))) : array();
+		}
 
 		unset($settings_data['sources']);
 
 		$settings_source = array();
 		foreach ($sources as $source) {
+			if (is_string($source) || is_int($source)) {
+				// A plain account id. Kept like the array path keeps account_id, so the
+				// feed can still be imported before its account is connected on this site.
+				$source = sanitize_text_field((string) $source);
+				if ($source !== '') {
+					$settings_source[] = $source;
+				}
+				continue;
+			}
+			if (!is_array($source)) {
+				continue; // true, null, floats: not an account
+			}
 			if (isset($source['user_id'])) {
 				$source['account_id'] = $source['user_id'];
 				$source['id'] = $source['user_id'];

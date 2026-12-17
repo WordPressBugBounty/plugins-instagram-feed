@@ -29,5 +29,6 @@
                 </div>
             </div>
         </div>
+        <span class="sbi-fb-types-desc sbi-fb-types-note">{{selectFeedTypeScreen.proPlusNote}}</span>
     </div>
 </div>

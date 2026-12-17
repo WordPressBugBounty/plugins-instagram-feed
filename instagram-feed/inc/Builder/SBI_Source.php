@@ -453,16 +453,14 @@ class SBI_Source
 	 * Connection URLs are based on the website connecting accounts so that is
 	 * configured here and returned
 	 *
-	 * @param bool $is_settings
-	 *
 	 * @return array
 	 *
 	 * @since 6.0
 	 */
-	public static function get_connection_urls($is_settings = false)
+	public static function get_connection_urls()
 	{
 		$urls = array();
-		$admin_url_state = $is_settings ? admin_url('admin.php?page=sbi-settings') : admin_url('admin.php?page=sbi-feed-builder');
+		$admin_url_state = admin_url('admin.php?page=sbi-feed-builder');
 		$nonce = wp_create_nonce('sbi_con');
 
 		// If the admin_url isn't returned correctly then use a fallback

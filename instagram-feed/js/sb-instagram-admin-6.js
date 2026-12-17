@@ -75,7 +75,7 @@ jQuery(document).ready(function ($) {
     $('.sbi-retry-db').on('click', function (event) {
         event.preventDefault();
         var $btn = $(this);
-        $btn.prop('disabled', true).addClass('loading').html('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i>');
+        $btn.prop('disabled', true).addClass('loading').prepend('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> ');
         $.ajax({
             url: sbiA.ajax_url,
             type: 'post',
@@ -94,10 +94,10 @@ jQuery(document).ready(function ($) {
         }); // ajax call
     });
 
-    $('.sbi-reset-unused-feed-usage').on('click', function (event) {
+    $('.sbi-critical-error-notice .sbi-reset-unused-feed-usage').on('click', function (event) {
         event.preventDefault();
         const $btn = $(this);
-        $btn.prop('disabled', true).addClass('loading').html('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i>');
+        $btn.prop('disabled', true).addClass('loading').prepend('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> ');
         $.ajax({
             url: sbiA.ajax_url,
             type: 'post',
@@ -119,7 +119,7 @@ jQuery(document).ready(function ($) {
     $('.sbi-clear-errors-visit-page').on('click', function (event) {
         event.preventDefault();
         var $btn = $(this);
-        $btn.prop('disabled', true).addClass('loading').html('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i>');
+        $btn.prop('disabled', true).addClass('loading').prepend('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> ');
         $.ajax({
             url: sbiA.ajax_url,
             type: 'post',

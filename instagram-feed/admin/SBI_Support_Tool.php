@@ -147,8 +147,12 @@ class SBI_Support_Tool
 
         $token = sanitize_key($_GET[$attr]);  // phpcs:ignore
 		$temp_user = self::get_temporary_user_by_token($token);
+		// No user: the link was deleted, or its expired account already removed; the two cannot be told apart.
 		if (!$temp_user) {
-			wp_die(esc_attr__('You cannot connect this user', 'instagram-feed'));
+			wp_die(esc_html__('This temporary login link is no longer valid. Ask the site owner for a new one.', 'instagram-feed'), esc_html__('Temporary login link no longer valid', 'instagram-feed'), ['response' => 403]);
+		}
+		if ((int) get_user_meta($temp_user->ID, self::$plugin . '_expires', true) < time()) {
+			wp_die(esc_html__('This temporary login link has expired. Ask the site owner for a new one.', 'instagram-feed'), esc_html__('Temporary login link expired', 'instagram-feed'), ['response' => 403]);
 		}
 
 		$user_id = $temp_user->ID;
@@ -232,8 +236,7 @@ class SBI_Support_Tool
 		if (!$is_expired) {
 			return false;
 		}
-		require_once ABSPATH . 'wp-admin/includes/user.php';
-		wp_delete_user($existing_user['id']);
+		self::delete_support_user($existing_user['id']);
 	}
 
 	/**
@@ -272,8 +275,27 @@ class SBI_Support_Tool
 		if ($existing_user === null) {
 			return false;
 		}
+		self::delete_support_user($existing_user['id']);
+	}
+
+	/**
+	 * Delete the support user. On multisite wp_delete_user() only takes it off this site and keeps the network
+	 * account, which still holds the username and email, so the next link cannot be created. An account on no
+	 * other site goes with wpmu_delete_user(), as delete_temporary_user() does. Single site unchanged.
+	 *
+	 * @param int $user_id Support user ID.
+	 *
+	 * @return bool
+	 */
+	private static function delete_support_user($user_id)
+	{
 		require_once ABSPATH . 'wp-admin/includes/user.php';
-		wp_delete_user($existing_user['id']);
+		$user_id = (int) $user_id;
+		if (is_multisite() && !is_super_admin($user_id) && !array_diff(array_keys(get_blogs_of_user($user_id, true)), array(get_current_blog_id()))) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+			return wpmu_delete_user($user_id);
+		}
+		return wp_delete_user($user_id);
 	}
 
 	/**
@@ -311,13 +333,24 @@ class SBI_Support_Tool
 	{
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 
-		if (!current_user_can('delete_users')) {
+		// Multisite gives delete_users to super admins only, so a subsite admin who may create the link may also
+		// revoke it: only this plugin's support user, on this site alone, never an administrator or super admin.
+		$user_id = (int) $user_id;
+		$user = get_userdata($user_id);
+		$own_site_temp = is_multisite() && current_user_can('create_users') && $user
+			&& get_user_meta($user_id, self::$plugin . '_user', true)
+			&& !is_super_admin($user_id) && !in_array('administrator', (array) $user->roles, true)
+			&& array(get_current_blog_id()) === array_keys(get_blogs_of_user($user_id, true));
+		if (!$own_site_temp && !current_user_can('delete_user', $user_id)) {
 			return array(
 				'success' => false,
 				'message' => __('You don\'t have enough permission to delete users'),
 			);
 		}
-		if (!wp_delete_user($user_id)) {
+		if ($own_site_temp) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+		}
+		if (!($own_site_temp ? wpmu_delete_user($user_id) : wp_delete_user($user_id))) {
 			return array(
 				'success' => false,
 				'message' => __('Cannot delete this user'),
@@ -383,6 +416,12 @@ class SBI_Support_Tool
 			'role' => self::$plugin . self::$role,
 		);
 
+		// A network account on no site, left by an older multisite cleanup, still holds this username and email.
+		$leftover = is_multisite() ? username_exists(self::$username) : false;
+		if ($leftover && !get_blogs_of_user($leftover, true) && get_user_meta($leftover, self::$plugin . '_user', true)) {
+			self::delete_support_user($leftover);
+		}
+
 		$temp_user_id = wp_insert_user($temp_user_args);
 		if (is_wp_error($temp_user_id)) {
 			$result = array(
@@ -391,7 +430,7 @@ class SBI_Support_Tool
 			);
 		} else {
 			$creation_time = time();
-			$expires = strtotime('+15 days', $creation_time);
+			$expires = strtotime('+14 days', $creation_time);
 			$token = str_replace(array('=', '&', '"', "'"), '', sbi_encrypt_decrypt('encrypt', self::generate_temp_password(35)));
 
 			update_user_meta($temp_user_id, self::$plugin . '_user', $temp_user_id);
@@ -437,14 +476,11 @@ class SBI_Support_Tool
 			return false;
 		}
 		$token = get_user_meta($user_id, self::$plugin . '_token');
-		$creation_time = get_user_meta($user_id, self::$plugin . '_create_time');
 		$expires = get_user_meta($user_id, self::$plugin . '_expires');
 
 		$url = self::$plugin . '_token=' . $token[0];
 		return array(
 			'id' => $user_id,
-			'token' => $token[0],
-			'creation_time' => $creation_time[0],
 			'expires' => $expires[0],
 			'expires_date' => self::get_expires_days($expires[0]),
 			'url' => admin_url('/?' . $url),

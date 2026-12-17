@@ -73,7 +73,7 @@ class Scheduler {
 		if ( ! isset( $schedules['weekly'] ) ) {
 			$schedules['weekly'] = array(
 				'interval' => 604800,
-				'display'  => __( 'Once Weekly', 'instagram-feed' ),
+				'display'  => did_action( 'init' ) ? __( 'Once Weekly', 'instagram-feed' ) : 'Once Weekly',
 			);
 		}
 		return $schedules;

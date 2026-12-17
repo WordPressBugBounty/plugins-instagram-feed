@@ -351,6 +351,25 @@ class SBI_Feed_Saver
 	}
 
 	/**
+	 * Decodes a stored feed's settings. Instagram reads `type` as a string (user, hashtag, tagged, mixed or a comma
+	 * list of them), so a row that holds an array there (a Facebook export imported before the import checked the
+	 * file) reads as that comma list instead of a fatal error. The stored row is not changed.
+	 *
+	 * @param string $json The feed row's settings column.
+	 *
+	 * @return array
+	 */
+	public static function decode_settings($json)
+	{
+		$settings = json_decode((string) $json, true);
+		$settings = is_array($settings) ? $settings : array();
+		if (isset($settings['type']) && is_array($settings['type'])) {
+			$settings['type'] = implode(',', array_filter($settings['type'], 'is_scalar'));
+		}
+		return $settings;
+	}
+
+	/**
 	 * Retrieves and organizes feed setting data for easy use in
 	 * the builder
 	 *
@@ -397,7 +416,7 @@ class SBI_Feed_Saver
 				'last_modified' => $settings_db_data[0]['last_modified'],
 			);
 
-			$return = json_decode($settings_db_data[0]['settings'], true);
+			$return = self::decode_settings($settings_db_data[0]['settings']);
 			$return['feed_name'] = $settings_db_data[0]['feed_name'];
 		}
 
@@ -688,6 +707,10 @@ class SBI_Feed_Saver
 		$info = !empty($source['info']) ? json_decode($encryption->decrypt($source['info']), true) : array();
 
 		$cdn_avatar_url = SB_Instagram_Parse::get_avatar_url($info);
+		// The stored info is JSON: stripslashes() would drop its escapes (\n, \u2014) and a feed export
+		// carries this copy, so importing it saved the broken text. Only a legacy slashed row gets unslashed.
+		$raw_info = $encryption->decrypt($source['info']);
+		$raw_info = null !== json_decode((string) $raw_info) ? $raw_info : stripslashes((string) $raw_info);
 
 		return array(
 			'record_id' => stripslashes($source['id']),
@@ -697,7 +720,7 @@ class SBI_Feed_Saver
 			'access_token' => stripslashes($encryption->decrypt($source['access_token'])),
 			'username' => stripslashes($source['username']),
 			'name' => stripslashes($source['username']),
-			'info' => stripslashes($encryption->decrypt($source['info'])),
+			'info' => $raw_info,
 			'error' => stripslashes($source['error']),
 			'expires' => stripslashes($source['expires']),
 			'profile_picture' => $cdn_avatar_url,

@@ -1746,3 +1746,41 @@ body:after {
 .sbi_lb-container {
     padding: 0;
 }
+
+/* The header template nests the avatar inside .sbi_header_text, before .sbi_feedtheme_header_text.
+   Sit it beside the text instead of pulling it 100% to the left. */
+#sb_instagram .sb_instagram_header .sbi_header_text,
+.sb_instagram_header .sbi_header_text {
+    display: flex;
+    align-items: flex-start;
+}
+
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_header_img,
+.sb_instagram_header .sbi_header_text .sbi_header_img {
+    flex-shrink: 0;
+    margin: 0 15px 0 0 !important;
+}
+
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text h3,
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text .sbi_bio_info,
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text .sbi_bio,
+.sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text h3,
+.sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text .sbi_bio_info,
+.sb_instagram_header .sbi_header_text .sbi_feedtheme_header_text .sbi_bio {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+/* Fill the avatar box and keep it square. The img has no width below 480px, so
+   its width/height attributes (84px on Pro) overflowed the 50px box and looked stretched. */
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_header_img,
+.sb_instagram_header .sbi_header_text .sbi_header_img {
+    aspect-ratio: 1 / 1;
+}
+
+#sb_instagram .sb_instagram_header .sbi_header_text .sbi_header_img img,
+.sb_instagram_header .sbi_header_text .sbi_header_img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}

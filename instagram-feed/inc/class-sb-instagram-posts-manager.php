@@ -331,6 +331,18 @@ class SB_Instagram_Posts_Manager
 	}
 
 	/**
+	 * Masks access tokens in text that quotes an API URL (errors stored before this masking included).
+	 *
+	 * @param string $text Text that may contain access_token=... .
+	 *
+	 * @return string
+	 */
+	public static function redact_tokens($text)
+	{
+		return preg_replace('/access_token=[^&\s"\'<]+/', 'access_token=[redacted]', (string) $text);
+	}
+
+	/**
 	 * Creates an array of information for easy display of API errors
 	 *
 	 * @param $response
@@ -364,7 +376,7 @@ class SB_Instagram_Posts_Manager
 				$num = count($response['response']->errors);
 				$i = 1;
 				foreach ($response['response']->errors as $key => $item) {
-					$error_message_return['admin_only'] .= ' ' . $key . ' - ' . $item[0];
+					$error_message_return['admin_only'] .= ' ' . $key . ' - ' . self::redact_tokens($item[0]); // WP_Error messages quote the URL too
 					if ($i < $num) {
 						$error_message_return['admin_only'] .= ',';
 					}
@@ -536,7 +548,7 @@ class SB_Instagram_Posts_Manager
 			reset($current_log);
 			unset($current_log[key($current_log)]);
 		}
-		$current_log[] = $log_item;
+		$current_log[] = self::redact_tokens($log_item);
 		$this->errors['error_log'] = $current_log;
 		update_option('sb_instagram_errors', $this->errors, false);
 	}
@@ -548,7 +560,7 @@ class SB_Instagram_Posts_Manager
 	 */
 	public function get_error_log()
 	{
-		return $this->errors['error_log'];
+		return is_array($this->errors['error_log']) ? array_map([__CLASS__, 'redact_tokens'], $this->errors['error_log']) : $this->errors['error_log'];
 	}
 
 	/**
@@ -1112,7 +1124,7 @@ class SB_Instagram_Posts_Manager
 			} else {
 				$error_message_array = $errors['connection']['error_message'];
 				$error_message .= '<strong>' . $error_message_array['error_message'] . '</strong><br>';
-				$error_message .= $error_message_array['admin_only'] . '<br><br>';
+				$error_message .= self::redact_tokens($error_message_array['admin_only']) . '<br><br>';
 				if (!empty($accounts_revoked_string)) {
 					$error_message .= $accounts_revoked_string . '<br><br>';
 				}
@@ -1152,7 +1164,7 @@ class SB_Instagram_Posts_Manager
 				}
 
 				if (!isset($error_message) && isset($error_message_array)) {
-					$error_message = $error_message_array['admin_only'] . '<br><br>';
+					$error_message = self::redact_tokens($error_message_array['admin_only']) . '<br><br>';
 					if (!empty($error_message_array['backend_directions'])) {
 						$error_message .= $error_message_array['backend_directions'];
 					} else {

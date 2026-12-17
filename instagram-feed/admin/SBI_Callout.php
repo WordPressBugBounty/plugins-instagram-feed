@@ -146,36 +146,42 @@ class SBI_Callout
 	{
 		return [
 			'instagram' => [
+				'name' => 'Instagram',
 				'plugin' => 'instagram-feed/instagram-feed.php',
 				'statuses' => 'sbi_statuses',
 				'table' => 'sbi_feeds',
 				'page' => 'sbi-feed-builder'
 			],
 			'facebook' => [
+				'name' => 'Facebook',
 				'plugin' => 'custom-facebook-feed/custom-facebook-feed.php',
 				'statuses' => 'cff_statuses',
 				'table' => 'cff_feeds',
 				'page' => 'cff-feed-builder'
 			],
 			'twitter' => [
+				'name' => 'X',
 				'plugin' => 'custom-twitter-feeds/custom-twitter-feed.php',
 				'statuses' => 'ctf_statuses',
 				'table' => 'ctf_feeds',
 				'page' => 'ctf-feed-builder'
 			],
 			'youtube' => [
+				'name' => 'YouTube',
 				'plugin' => 'feeds-for-youtube/youtube-feed.php',
 				'statuses' => 'sby_statuses',
 				'table' => 'sby_feeds',
 				'page' => 'sby-feed-builder'
 			],
 			'reviews' => [
+				'name' => 'Reviews',
 				'plugin' => 'reviews-feed/sb-reviews.php',
 				'statuses' => 'sbr_statuses',
 				'table' => 'sbr_feeds',
 				'page' => 'sbr'
 			],
 			'tiktok' => [
+				'name' => 'TikTok',
 				'plugin' => 'feeds-for-tiktok/feeds-for-tiktok.php',
 				'statuses' => 'sbtt_statuses',
 				'table' => 'sbtt_feeds',
@@ -289,7 +295,7 @@ class SBI_Callout
 	 */
 	public function register_assets()
 	{
-		$should_show_dashboard = sizeof($this->plugins_list) !== 0 && $this->is_dashboard_screen();
+		$should_show_dashboard = sizeof($this->plugins_list) !== 0 && $this->is_dashboard_screen() && current_user_can('manage_instagram_feed_options');
 		if ($this->should_show_callout || $should_show_dashboard) {
 			if (is_admin()) {
 				wp_enqueue_script(
@@ -340,7 +346,7 @@ class SBI_Callout
 	 */
 	public function dashboard_widget()
 	{
-		$should_show_dashboard = sizeof($this->plugins_list) !== 0 && $this->is_dashboard_screen();
+		$should_show_dashboard = sizeof($this->plugins_list) !== 0 && $this->is_dashboard_screen() && current_user_can('manage_instagram_feed_options');
 		if ($should_show_dashboard) {
 			wp_add_dashboard_widget(
 				'sb_dashboard_widget',
@@ -437,7 +443,7 @@ class SBI_Callout
 						 data-done="<?php echo $plugin['is_done'] ? 'true' : 'false' ?>">
 						<div class="sb-callout-item-checkbox"></div>
 						<span>
-							<?php echo ($key === 'instagram' ? __('Create an', 'instagram-feed') : __('Create a', 'instagram-feed')) . ' ' . ucfirst($key) . ' ' . __('Feed', 'instagram-feed') ?>
+							<?php /* translators: %s: platform name */ echo esc_html( sprintf( in_array( $key, [ 'instagram', 'twitter' ], true ) ? __( 'Create an %s feed', 'instagram-feed' ) : __( 'Create a %s feed', 'instagram-feed' ), $plugin['name'] ) ); ?>
 						</span>
 						<?php if (sizeof($plugins_list) === 1) { ?>
 							<a href="<?php echo esc_url(admin_url('admin.php?page=' . $plugin['page'])); ?>" target="_blank" rel="noopener noreferrer" class="sb-callout-item-btn">
@@ -452,7 +458,7 @@ class SBI_Callout
 					?>
 					<div class="sb-callout-bottom-btns sb-fs">
 						<a href="<?php echo esc_url(admin_url('admin.php?page=' . $plugins_list[$next_p]['page'])); ?>" target="_blank" rel="noopener noreferrer" class="sb-callout-item-btn">
-						<?php echo __('Go to', 'instagram-feed') . ' ' . ucfirst($next_p) . ' ' . __('Plugin', 'instagram-feed') ?>
+						<?php /* translators: %s: platform name */ echo esc_html( sprintf( __( 'Go to %s plugin', 'instagram-feed' ), $plugins_list[ $next_p ]['name'] ) ); ?>
 						</a>
 						<a href="<?php echo esc_url($dismiss_callout); ?>" class="sb-callout-item-btn sb-callout-item-btn-grey">
 						<?php echo __('Skip this step', 'instagram-feed') ?>

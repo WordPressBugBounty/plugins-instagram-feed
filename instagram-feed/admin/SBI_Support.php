@@ -316,7 +316,7 @@ class SBI_Support
 		$php_ssl = in_array('https', stream_get_wrappers(), true) ? 'Yes' : 'No';
 
 		$output = '## SITE/SERVER INFO: ##</br>';
-		$output .= 'Plugin Version:' . self::get_whitespace(11) . esc_html(SBI_PLUGIN_NAME) . '</br>';
+		$output .= 'Plugin Version:' . self::get_whitespace(11) . esc_html(SBI_PLUGIN_NAME . ' ' . SBIVER) . '</br>';
 		$output .= 'Site URL:' . self::get_whitespace(17) . esc_html(site_url()) . '</br>';
 		$output .= 'Home URL:' . self::get_whitespace(17) . esc_html(home_url()) . '</br>';
 		$output .= 'WordPress Version:' . self::get_whitespace(8) . esc_html(get_bloginfo('version')) . '</br>';
@@ -368,6 +368,26 @@ class SBI_Support
 	}
 
 	/**
+	 * Mask a stored licence key for System Info, which users copy into support
+	 * tickets. Free shares `sbi_license_key` with Pro, so the value can be a Pro key.
+	 *
+	 * @param mixed $license_key The stored option value.
+	 *
+	 * @return string Eight asterisks plus the last 4 characters of a key of 16 or
+	 *                more characters, eight asterisks alone for a shorter key, and
+	 *                an empty string when there is no key.
+	 */
+	public static function mask_license_key($license_key)
+	{
+		$license_key = is_string($license_key) ? trim($license_key) : '';
+		if ($license_key === '') {
+			return '';
+		}
+		$mask = str_repeat('*', 8);
+		return strlen($license_key) >= 16 ? $mask . substr($license_key, -4) : $mask;
+	}
+
+	/**
 	 * Get Global Settings
 	 *
 	 * @return string
@@ -390,8 +410,9 @@ class SBI_Support
 		);
 
 		$output .= 'License key: ';
-		if ($sbi_license_key) {
-			$output .= esc_html($sbi_license_key);
+		$masked_license_key = self::mask_license_key($sbi_license_key);
+		if ($masked_license_key !== '') {
+			$output .= esc_html($masked_license_key);
 		} else {
 			$output .= ' Not added';
 		}
@@ -416,12 +437,16 @@ class SBI_Support
 			if (!$time_format) {
 				$time_format = 'g:i a';
 			}
+			// Same labels as the Settings page interval select.
 			$schedule = wp_get_schedule('sbi_feed_update');
-			if ($schedule === '30mins') {
-				$schedule = __('every 30 minutes', 'instagram-feed');
-			}
-			if ($schedule === 'twicedaily') {
-				$schedule = __('every 12 hours', 'instagram-feed');
+			$labels = array(
+				'sbi30mins'  => __('Every 30 minutes', 'instagram-feed'),
+				'hourly'     => __('Every hour', 'instagram-feed'),
+				'twicedaily' => __('Every 12 hours', 'instagram-feed'),
+				'daily'      => __('Every 24 hours', 'instagram-feed'),
+			);
+			if (isset($labels[$schedule])) {
+				$schedule = $labels[$schedule];
 			}
 			$sbi_next_cron_event = wp_next_scheduled('sbi_feed_update');
 			$output = __('Next check', 'instagram-feed') . ': ' . gmdate($time_format, $sbi_next_cron_event + sbi_get_utc_offset()) . ' (' . $schedule . ')';
@@ -501,6 +526,9 @@ class SBI_Support
 				$output .= '</br>';
 				if (!empty($feed['settings']['sources'])) {
 					foreach ($feed['settings']['sources'] as $id => $source) {
+						if (!is_array($source)) {
+							continue; // A row left by an earlier foreign import can hold a bare id here.
+						}
 						$output .= esc_html($source['username']);
 						$output .= ' (' . esc_html($id) . ')';
 					}
@@ -737,7 +765,7 @@ class SBI_Support
 				foreach ($errors['connection'] as $con_error) {
 					if (is_array($con_error)) {
 						// Headline and admin text; frontend_directions is HTML for the frontend notice.
-						$message = trim(($con_error['error_message'] ?? '') . ' ' . ($con_error['admin_only'] ?? ''));
+						$message = \SB_Instagram_Posts_Manager::redact_tokens(trim(($con_error['error_message'] ?? '') . ' ' . ($con_error['admin_only'] ?? '')));
 						if ($message !== '' && !empty($con_error['time'])) {
 							$message .= ' (' . date_i18n('Y-m-d H:i', (int) $con_error['time']) . ' UTC' . ')';
 						}

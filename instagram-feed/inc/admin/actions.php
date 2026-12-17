@@ -318,15 +318,14 @@ function sbi_backup_cache_staleness_notice()
 	}
 
 	// SBNotices ignores add_notice for an existing id, so when the rendered
-	// numbers move (day 7 -> day 8) the notice is re-added with fresh copy.
+	// details move (day 7 -> day 8, a renamed feed, a new page) the notice is
+	// re-added with fresh copy. The signature covers every rendered detail.
 	// Dismissals live in per-user meta keyed on the id and are unaffected.
-	if ($current_id === $previous['id']
-		&& ($state['worst_days'] !== $previous['days'] || $state['feed_count'] !== $previous['feeds'])
-	) {
+	if ($current_id === $previous['id'] && $state['signature'] !== $previous['signature']) {
 		$sbi_notices->remove_notice($current_id);
 	}
 
-	\InstagramFeed\BackupCacheMonitor::set_registered_notice($current_id, $state['worst_days'], $state['feed_count']);
+	\InstagramFeed\BackupCacheMonitor::set_registered_notice($current_id, $state['worst_days'], $state['feed_count'], $state['signature']);
 
 	if ('' === $current_id) {
 		return;
@@ -337,21 +336,24 @@ function sbi_backup_cache_staleness_notice()
 			__('Action needed: your Instagram feed has been showing old posts for %d days', 'instagram-feed'),
 			$state['worst_days']
 		);
-		$message = __('Instagram Feed has not been able to get new posts from Instagram for a long time, so visitors are seeing an old saved copy of your feed. Your website looks normal, which makes this easy to miss — but new Instagram posts will not appear until the connection is fixed.', 'instagram-feed');
+		$message = esc_html__('Instagram Feed has not been able to get new posts from Instagram for a long time, so visitors are seeing an old saved copy of your feed. Your website looks normal, which makes this easy to miss — but new Instagram posts will not appear until the connection is fixed.', 'instagram-feed');
 	} else {
 		$title = sprintf(
 			__('Your Instagram feed has not updated in %d days', 'instagram-feed'),
 			$state['worst_days']
 		);
-		$message = __('Instagram Feed is showing visitors a saved copy of your feed because it cannot get new posts from Instagram. This usually means the connection to Instagram needs attention.', 'instagram-feed');
+		$message = $state['displayed_count'] > 0
+			? esc_html__('Instagram Feed is showing visitors a saved copy of your feed because it cannot get new posts from Instagram. This usually means the connection to Instagram needs attention.', 'instagram-feed')
+			: esc_html(\InstagramFeed\BackupCacheMonitor::idle_message());
 	}
 
-	if ($state['feed_count'] > 1) {
-		$message .= ' ' . sprintf(
-			__('%d feeds on this site are affected.', 'instagram-feed'),
-			$state['feed_count']
-		);
+	// Feed names and page titles are user-controlled: feed_lines_html() is the
+	// one place they are escaped, for both this notice and the email report.
+	$message .= '</p><p>' . \InstagramFeed\BackupCacheMonitor::feed_lines_html($state['feeds']);
+	if ($state['capped_count'] > 0) {
+		$message .= ' ' . esc_html(\InstagramFeed\BackupCacheMonitor::capped_message());
 	}
+	$action = \InstagramFeed\BackupCacheMonitor::action_for_feeds($state['feeds']);
 
 	$sbi_notices->add_notice(
 		$current_id,
@@ -386,8 +388,8 @@ function sbi_backup_cache_staleness_notice()
 			'priority' => 2,
 			'buttons' => array(
 				array(
-					'text' => __('Check my feed connection', 'instagram-feed'),
-					'url' => admin_url('admin.php?page=sbi-settings'),
+					'text' => $action['text'],
+					'url' => $action['url'],
 					'class' => 'sbi-btn-blue sbi-notice-btn',
 					'tag' => 'a',
 				),

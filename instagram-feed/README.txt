@@ -3,7 +3,7 @@ Contributors: smashballoon, craig-at-smash-balloon, am, smub
 Tags: Instagram, Instagram feed, Instagram photos, Instagram widget, Instagram gallery
 Requires at least: 4.1
 Tested up to: 7.2
-Stable tag: 6.17.2
+Stable tag: 6.18.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -307,6 +307,39 @@ For more FAQs related to the Instagram Feed plugin please visit the [FAQ section
 6. Just copy and paste the shortcode into any page, post or widget on your site. You can also use the block editor with our handy Instagram Feed block.
 
 == Changelog ==
+
+= 6.18.0 =
+* New: All your Smash Balloon plugins now share one admin menu, so you can move between them, reach a single Support page and add another platform from one place. The new More Platforms window lets you install or activate other Smash Balloon plugins in one click. [See every platform in the All Access Bundle](https://smashballoon.com/pricing/all-access/?utm_source=changelog&utm_medium=sharedmenu&utm_campaign=instagram-free-readme)
+* Tweak: Settings now live on one shared Smash Balloon Settings page across your Smash Balloon plugins. Your existing settings carry over.
+* Tweak: Older options like Custom CSS and Custom JavaScript are now read-only in Settings. Your code keeps working on your site, and you can reset them with a backup you can restore. To add or change custom code, use WPCode.
+* Tweak: Legacy feeds can now be turned off. A new Legacy Feeds screen lists the pages that use a missing feed and everything that would change before you confirm.
+* Tweak: A shortcode with an empty feed ID, such as `[instagram-feed feed=""]`, is now treated like a feed that does not exist. Visitors see nothing and admins see an error that links to the pages using a missing feed.
+* Tweak: The "Your Instagram feed has not updated" notice now names each feed it counts, with its day count and the page it was last shown on.
+* Tweak: Upsell popups now name the plan that has the feature and open that plan's checkout. Hover State and the Boxed and Centered header styles open their own popups.
+* Tweak: The locked Lightbox section now lists the same controls as Pro.
+* Tweak: Upsell popups no longer show a PRO badge and fit on short screens and phones.
+* Tweak: In the setup wizard, the Pro feature switches now turn on and offer the plan that includes what you picked.
+* Tweak: The feed type step now says you can choose one feed type, and the footer upgrade buttons read "See Pro plans".
+* Fix: A feed set to update in the background now retries within about 15 minutes after a temporary Instagram API error.
+* Fix: A feed set to update in the background no longer keeps an old Instagram error when Instagram answers again with no posts to show.
+* Fix: The background update skips a cached feed whose feed was deleted.
+* Fix: Saving a new feed update schedule in Settings now sticks, the start hour reads 12 am as midnight and 12 pm as noon, and the next check time and System Info show the same interval names as the settings dropdown.
+* Fix: With the legacy CSS option on, the feed header avatar sits beside the name and stays square on narrow screens.
+* Fix: Importing a feed settings file now accepts sources listed as plain account IDs, and a file exported from another plugin is refused with a clear message.
+* Fix: A source bio keeps its line breaks and special characters after a feed export and import.
+* Fix: A temporary support login now lasts 14 days, and an expired or deleted login link shows a clear message.
+* Fix: All Feeds now shows an error message when an action is refused, instead of doing nothing.
+* Fix: On multisite, deleting a site with Preserve settings on removes its tables again, and a subsite admin can delete the temporary support login.
+* Fix: The licence activation limit message now shows the limit from your licence.
+* Fix: The AI abilities list now returns proper error responses while MCP Write Access is off.
+* Fix: Uninstalling the plugin with wp-cli no longer stops with a fatal error.
+* Fix: Deleting a multisite subsite that has no saved settings no longer logs a PHP warning.
+* Fix: The Smash Balloon dashboard widget is now shown only to users who can manage the plugin.
+* Fix: Re-storing post images no longer logs a PHP deprecation notice on PHP 8.1 and newer.
+* Fix: The oEmbeds page no longer shows raw template text for a moment while it loads.
+* Fix: The Fix Usage button and the other buttons in admin error notices keep their label while they load.
+* Fix: A locked Pro setting in the feed builder can no longer be changed with the keyboard.
+* Fix: Plugin security hardening.
 
 = 6.17.2 =
 * Fix: Reconnecting or refreshing a source now keeps its original ID instead of re-creating it.

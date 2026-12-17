@@ -45,6 +45,7 @@ sbiBuilder = new Vue({
         licenseType: sbi_builder.licenseType,
         freeCtaShowFeatures: false,
         upgradeUrl: sbi_builder.upgradeUrl,
+        footerUpgradeUrl: sbi_builder.footerUpgradeUrl,
         pluginUrl: sbi_builder.pluginUrl,
 
         welcomeScreen: sbi_builder.welcomeScreen,
@@ -282,6 +283,8 @@ sbiBuilder = new Vue({
         onboardingSuccessMessages: sbi_builder.onboardingWizardContent.successMessages,
         onboardingSuccessMessagesDisplay: [],
         onboardingWizardDone: 'false',
+        onboardingProPicks: [],
+        onboardingProPopup: false,
         stepAnnouncement: '',
         isSetupPage: sbi_builder.isSetupPage,
         setupLicencekey: '',
@@ -356,6 +359,15 @@ sbiBuilder = new Vue({
         }
 
         self.loadingBar = false;
+        // Settings "Add source" / "Reconnect" (sb-common) land here with connect_source=1: open the connect popup like the old Settings page did.
+        if (new URLSearchParams(window.location.search).get('connect_source') === '1') {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('connect_source');
+            window.history.replaceState({}, '', url.toString());
+            setTimeout(function () {
+                self.activateView('sourcePopup', 'creationRedirect');
+            }, 300);
+        }
         /* Onboarding - move elements so the position is in context */
         self.positionOnboarding();
         setTimeout(function () {
@@ -394,7 +406,7 @@ sbiBuilder = new Vue({
                 };
             self.ajaxPost(updateFeedData, function (_ref) {
                 var data = _ref.data;
-            });
+            }, function () {}); // leaving the page cancels or fails this request: nothing to report, and no unhandled rejection
         },
 
         /**
@@ -641,10 +653,17 @@ sbiBuilder = new Vue({
          *
          * @since 4.0
          */
-        ajaxPost: function (data, callback) {
+        ajaxPost: function (data, callback, onError) {
             var self = this;
             data['nonce'] = data.nonce ? data.nonce : this.nonce;
-            self.$http.post(self.ajaxHandler, data).then(callback);
+            self.$http.post(self.ajaxHandler, data).then(callback, onError || function (response) {
+                // A refused request (403 for a view-only support login) shows the server's message instead of failing silently.
+                var body = response && response.data, refusal = body && body.data;
+                self.processNotification('unkownError');
+                if (refusal && (typeof refusal === 'string' || refusal.message)) {
+                    self.notificationElement.text = typeof refusal === 'string' ? refusal : refusal.message;
+                }
+            });
         },
 
         /**
@@ -1545,6 +1564,9 @@ sbiBuilder = new Vue({
             self.ajaxPost(feedsDuplicateData, function (_ref) {
                 var data = _ref.data;
                 self.feedsList = Object.values(Object.assign({}, data));
+                // The response is the feed list page, not the total, so move the count by what changed.
+                self.feedPagination.feedsCount = Math.max(0, (Number(self.feedPagination.feedsCount) || 0) + 1);
+                self.feedPagination.pagesNumber = self.feedPagination.itemsPerPage ? Math.max(1, Math.ceil(self.feedPagination.feedsCount / self.feedPagination.itemsPerPage)) : 1;
                 //self.feedsList = data;
             });
             sbiBuilder.$forceUpdate();
@@ -1564,6 +1586,9 @@ sbiBuilder = new Vue({
             self.ajaxPost(feedsDeleteData, function (_ref) {
                 var data = _ref.data;
                 self.feedsList = Object.values(Object.assign({}, data));
+                // The response is the feed list page, not the total, so move the count by what changed.
+                self.feedPagination.feedsCount = Math.max(0, (Number(self.feedPagination.feedsCount) || 0) - feeds_ids.length);
+                self.feedPagination.pagesNumber = self.feedPagination.itemsPerPage ? Math.max(1, Math.ceil(self.feedPagination.feedsCount / self.feedPagination.itemsPerPage)) : 1;
                 self.feedsSelected = [];
             });
         },
@@ -1978,7 +2003,7 @@ sbiBuilder = new Vue({
             if (settingID == 'layout' && value !== 'grid') {
                 self.viewsActive.extensionsPopupElement = 'feedLayout';
             } else if (settingID == 'headerstyle' && value !== 'standard') {
-                self.viewsActive.extensionsPopupElement = 'headerLayout';
+                self.viewsActive.extensionsPopupElement = 'headerStyle';
             } else if (settingID == 'sortby' && value == 'likes') {
                 window.open('https://smashballoon.com/instagram-feed/demo/?utm_campaign=instagram-free&utm_source=customizer&utm_medium=load-more', '_blank');
             } else {
@@ -3362,7 +3387,8 @@ sbiBuilder = new Vue({
          */
         nextWizardStep: function (action = false) {
             const self = this;
-            if (action === 'submit') {
+            // The install-plugins step submits; when it is skipped, the step before the success page does.
+            if (action === 'submit' || self.onboardingWizardContent.steps[self.currentOnboardingWizardStep + 1]?.id === 'success-page') {
                 self.submitWizardData()
             }
 
@@ -3524,6 +3550,11 @@ sbiBuilder = new Vue({
         //Switcher Onboarding Wizard Click
         switcherOnboardingWizardClick: function (elem) {
             const self = this;
+            if (elem?.plan) {
+                const at = self.onboardingProPicks.indexOf(elem.slug);
+                at === -1 ? self.onboardingProPicks.push(elem.slug) : self.onboardingProPicks.splice(at, 1);
+                return;
+            }
             if (elem?.uncheck === true) {
                 return false;
             }
@@ -3538,12 +3569,63 @@ sbiBuilder = new Vue({
 
         switcherOnboardingWizardCheckActive: function (elem) {
             const self = this;
+            if (elem?.plan) {
+                return self.onboardingProPicks.includes(elem.slug) ? 'true' : 'false';
+            }
             if (elem?.uncheck === true) {
                 return elem?.active;
             } else {
                 return self.currentOnboardingWizardActiveSettings[elem?.data?.id] !== undefined ? 'true' : 'false'
             }
 
+        },
+
+        /**
+         * SMASH-2944: the cheapest plan with every Pro switch turned on in setup step 2,
+         * or false when none is on. Plans in proPopup.plans are ordered cheapest first.
+         */
+        onboardingProOffer: function () {
+            const step = this.onboardingWizardStepContent['configure-features'],
+                popup = step?.proPopup,
+                picked = (step?.proFeaturesList || []).filter(f => this.onboardingProPicks.includes(f.slug));
+            if (!popup || picked.length === 0) {
+                return false;
+            }
+            const planKeys = Object.keys(popup.plans),
+                top = picked.reduce((a, b) => planKeys.indexOf(b.plan) > planKeys.indexOf(a.plan) ? b : a),
+                plan = popup.plans[top.plan],
+                names = picked.map(f => f.heading),
+                lang = document.documentElement.lang || 'en',
+                // Use the page language only when the plugin copy is translated too (or English), so the sentence stays in one language.
+                features = typeof Intl !== 'undefined' && Intl.ListFormat && (popup.and !== 'and' || lang.indexOf('en') === 0)
+                    ? new Intl.ListFormat(lang, { type: 'conjunction' }).format(names)
+                    : names.length > 1 ? names.slice(0, -1).join(', ') + ' ' + popup.and + ' ' + names[names.length - 1] : names[0],
+                many = picked.length > 1 || top.plural,
+                fill = str => str.replace('%1$s', features).replace('%2$s', plan.name),
+                // The checkout redirect strips utm_*, so each one is also sent as sb_utm_* for the site to restore.
+                utm = 'utm_campaign=instagram-free&utm_source=setup&utm_medium=pro-switch&utm_content=' + picked.map(f => f.slug).join('-') + '&utm_term=' + top.plan;
+            return {
+                img: top.img,
+                title: fill(many ? popup.titleMany : popup.titleOne),
+                successHeading: fill(many ? popup.successMany : popup.successOne),
+                successDescription: many ? popup.successDescriptionMany : popup.successDescription,
+                upgrade: popup.upgrade.replace('%s', plan.name),
+                url: plan.url + '&' + utm + '&' + utm.replace(/utm_/g, 'sb_utm_')
+            };
+        },
+
+        // SMASH-2944: Next on step 2 shows the plan popup first when a Pro switch is on.
+        proFeaturesNext: function () {
+            if (this.onboardingProOffer()) {
+                this.onboardingProPopup = true;
+            } else {
+                this.nextWizardStep();
+            }
+        },
+
+        continueWithLite: function () {
+            this.onboardingProPopup = false;
+            this.nextWizardStep();
         },
 
         hasActiveInstallPlugins: function () {

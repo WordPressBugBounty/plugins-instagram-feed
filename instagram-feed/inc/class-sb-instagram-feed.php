@@ -93,6 +93,21 @@ class SB_Instagram_Feed
 	 */
 	private $should_use_backup;
 	/**
+	 * True when the backup was served although this request had no failure,
+	 * for example every fetched post was filtered out (SMASH-3000).
+	 *
+	 * @var bool
+	 */
+	private $backup_served_without_failure = false;
+	/**
+	 * True when the last page of this request's fetch skipped an account on an
+	 * API hold and the fetch has no posts, so its result is not complete
+	 * (SMASH-3124).
+	 *
+	 * @var bool
+	 */
+	private $held_without_posts = false;
+	/**
 	 * @var array
 	 */
 	private $report;
@@ -465,6 +480,20 @@ class SB_Instagram_Feed
 	}
 
 	/**
+	 * Puts lines recorded before this feed existed, such as the page request's
+	 * own lines when it hands the fetch to the cron updater, ahead of this
+	 * feed's lines in the sbi_debug report.
+	 *
+	 * @param array $lines Earlier report lines, oldest first.
+	 *
+	 * @return void
+	 */
+	public function prepend_report(array $lines)
+	{
+		$this->report = array_merge($lines, $this->report);
+	}
+
+	/**
 	 * Sets post data from a permanent database backup of feed
 	 * if it was created
 	 *
@@ -492,8 +521,15 @@ class SB_Instagram_Feed
 			// The feed is being served stale — record it so the staleness
 			// notice can escalate if this keeps happening (SMASH-1808).
 			// Callers serving backup BY DESIGN pass false.
+			// Only a failure counts: this request's fetch failed or was held
+			// back, or the posts came from a cached error row. An empty
+			// result with no failure is not an outage.
 			if ($record_stale_serve) {
-				\InstagramFeed\BackupCacheMonitor::record_backup_serve($this->cache->get_feed_id());
+				if ($this->should_use_backup || $this->held_without_posts || !empty($this->cached_feed_error)) {
+					\InstagramFeed\BackupCacheMonitor::record_backup_serve($this->cache->get_feed_id(), (int)get_the_ID());
+				} else {
+					$this->backup_served_without_failure = true;
+				}
 			}
 
 			return true;
@@ -549,7 +585,10 @@ class SB_Instagram_Feed
 	 */
 	public function need_to_start_cron_job()
 	{
-		return (!empty($this->post_data) && !isset($this->transient_atts)) || (empty($this->post_data) && empty($this->cached_feed_error));
+		// A valid row that holds the cron atts and no posts is a result too:
+		// Instagram returned no posts, and the cron keeps the row updated (SMASH-3124).
+		return (!empty($this->post_data) && !isset($this->transient_atts))
+			|| (empty($this->post_data) && empty($this->cached_feed_error) && !isset($this->transient_atts));
 	}
 
 	/**
@@ -640,6 +679,7 @@ class SB_Instagram_Feed
 		$one_post_found = false;
 		$next_page_found = false;
 		$one_api_request_delayed = false;
+		$one_term_held = false;
 
 		foreach ($feed_types_and_terms as $type => $terms) {
 			if (is_array($terms) && count($terms) > 5) {
@@ -850,6 +890,11 @@ class SB_Instagram_Feed
 
 						$next_pages[$term . '_' . $type] = false;
 					}
+				} elseif (isset($term_and_params['error']) && isset($connected_accounts_for_feed[$term])) {
+					// The error key marks a connected account on an API hold, or a username
+					// with no connected account. The second sets its own configuration
+					// error, so only the hold is recorded here (SMASH-3124).
+					$one_term_held = true;
 				}
 			}
 		}
@@ -874,6 +919,9 @@ class SB_Instagram_Feed
 		}
 
 		$this->post_data = $posts;
+
+		// Set again after every page, so a later page with posts clears it (SMASH-3124).
+		$this->held_without_posts = $one_term_held && empty($this->post_data);
 
 		if (isset($next_page_found) && $next_page_found) {
 			$this->next_pages = $next_pages;
@@ -1346,6 +1394,8 @@ class SB_Instagram_Feed
 				$to_cache['errors'] = $error_messages;
 			}
 
+			$to_cache = $this->add_error_expiry($to_cache, $cache_time);
+
 			$this->cache->update_or_insert('posts', sbi_json_encode($to_cache));
 
 			// Fresh content committed — the feed is healthy again. Deliberately
@@ -1360,11 +1410,40 @@ class SB_Instagram_Feed
 				if (isset($to_cache['errors'])) {
 					unset($to_cache['errors']);
 				}
+				if (isset($to_cache['error_expires'])) {
+					unset($to_cache['error_expires']);
+				}
 				$this->cache->update_or_insert('posts_backup', sbi_json_encode($to_cache));
 			}
 		} else {
 			$this->add_report('no data not caching');
 		}
+	}
+
+	/**
+	 * Gives an error-only cache row a short expiry of its own.
+	 *
+	 * Without it the row is read back with the lifetime of the caching
+	 * setting, which is 60 days for Background caching, so one transient API
+	 * error would hide the feed's recovery. Rows that hold posts are untouched.
+	 *
+	 * @param array $to_cache Cache array about to be saved, including 'errors'.
+	 * @param int   $cache_time Cache lifetime in seconds, capped at 15 minutes.
+	 *
+	 * @return array
+	 *
+	 * @since SMASH-3002
+	 */
+	protected function add_error_expiry($to_cache, $cache_time)
+	{
+		unset($to_cache['error_expires']);
+
+		if (empty($to_cache['data']) && empty($to_cache['pagination']) && !empty($to_cache['errors'])) {
+			$lifetime = (int)$cache_time > 0 ? min((int)$cache_time, 15 * 60) : 15 * 60;
+			$to_cache['error_expires'] = time() + $lifetime;
+		}
+
+		return $to_cache;
 	}
 
 	protected function remove_duplicate_posts()
@@ -1421,6 +1500,7 @@ class SB_Instagram_Feed
 			|| !empty($this->next_pages)
 			|| !empty($to_cache['data'])
 			|| $this->should_cache_error()
+			|| ($this->has_result_without_failure() && !$this->cached_row_has_posts())
 		) {
 			$this->remove_duplicate_posts();
 			$this->trim_posts_to_max();
@@ -1441,15 +1521,24 @@ class SB_Instagram_Feed
 				$to_cache['errors'] = array();
 			}
 
+			$to_cache = $this->add_error_expiry($to_cache, $cache_time);
+
 			$this->cache->update_or_insert('posts', sbi_json_encode($to_cache));
 
-			if (!$this->should_use_backup() && (!empty($this->post_data) || !empty($to_cache['data']))) {
+			// A result with no posts and no failure is fresh content too (SMASH-3124).
+			if (
+				(!$this->should_use_backup() && (!empty($this->post_data) || !empty($to_cache['data'])))
+				|| $this->has_result_without_failure()
+			) {
 				\InstagramFeed\BackupCacheMonitor::record_fresh_content($this->cache->get_feed_id());
 			}
 
 			if ($save_backup && (!empty($this->post_data) || !empty($this->next_pages) || !empty($to_cache['data']))) {
 				if (isset($to_cache['errors'])) {
 					unset($to_cache['errors']);
+				}
+				if (isset($to_cache['error_expires'])) {
+					unset($to_cache['error_expires']);
 				}
 				$this->cache->update_or_insert('posts_backup', sbi_json_encode($to_cache));
 			}
@@ -1470,6 +1559,49 @@ class SB_Instagram_Feed
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether this request holds a result with no failure: a fetch with no
+	 * error and no held account, or a read of a cached row that has the cron
+	 * atts and no error.
+	 *
+	 * When that result has no posts and no next page, set_cron_cache() saves
+	 * it only over a missing row or a row with no posts. So a fetch that finds
+	 * no posts replaces a lapsed error row, and the last-requested time of a
+	 * row with no posts stays current for the cron update (SMASH-3124).
+	 *
+	 * @return bool
+	 */
+	private function has_result_without_failure()
+	{
+		global $sb_instagram_posts_manager;
+
+		if (
+			$this->should_use_backup
+			|| $this->held_without_posts
+			|| !empty($this->cached_feed_error)
+			|| !empty($sb_instagram_posts_manager->get_frontend_errors())
+		) {
+			return false;
+		}
+
+		return $this->num_api_calls > 0 || isset($this->transient_atts);
+	}
+
+	/**
+	 * Whether the cached posts row holds posts, valid or expired.
+	 *
+	 * A result with no posts replaces only a missing row or a row with no
+	 * posts, such as a lapsed error row. A row with posts is kept (SMASH-3124).
+	 *
+	 * @return bool
+	 */
+	private function cached_row_has_posts()
+	{
+		$cached = json_decode((string)$this->cache->get('posts'), true);
+
+		return is_array($cached) && !empty($cached['data']);
 	}
 
 	/**
@@ -1711,6 +1843,17 @@ class SB_Instagram_Feed
 	public function should_use_backup()
 	{
 		return $this->should_use_backup || empty($this->post_data);
+	}
+
+	/**
+	 * Whether the backup was shown only because nothing else matched, with no
+	 * fetch failure behind it (SMASH-3000).
+	 *
+	 * @return bool
+	 */
+	public function backup_served_without_failure()
+	{
+		return $this->backup_served_without_failure;
 	}
 
 	/**

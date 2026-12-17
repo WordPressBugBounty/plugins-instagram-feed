@@ -186,6 +186,11 @@ class SB_Instagram_Cache
 					if (empty($cache['cache_value'])) {
 						$expired = true;
 					}
+
+					// SMASH-3002: an error-only row carries its own short expiry.
+					if (!$expired && $this->error_row_has_lapsed($cache['cache_value'])) {
+						$expired = true;
+					}
 					break;
 				case 'posts' . $this->suffix:
 					$this->posts_page = $cache['cache_value'];
@@ -213,6 +218,32 @@ class SB_Instagram_Cache
 		if ($this->cache_time < 1) {
 			$this->is_expired = true;
 		}
+	}
+
+	/**
+	 * Whether the posts row is an error-only row whose own expiry has passed.
+	 *
+	 * The row lifetime above comes from the caching setting, which is 60 days
+	 * for Background caching. Error-only rows carry an `error_expires` stamp
+	 * (see SB_Instagram_Feed::add_error_expiry()) so they are retried after
+	 * about 15 minutes. Rows without the stamp are never affected.
+	 *
+	 * @param string $raw_value Raw, possibly encrypted, posts cache value.
+	 *
+	 * @return bool
+	 *
+	 * @since SMASH-3002
+	 */
+	protected function error_row_has_lapsed($raw_value)
+	{
+		$value = $this->maybe_decrypt($raw_value);
+		if (!is_string($value) || strpos($value, '"error_expires"') === false) {
+			return false;
+		}
+
+		$decoded = json_decode($value, true);
+
+		return is_array($decoded) && isset($decoded['error_expires']) && (int)$decoded['error_expires'] <= time();
 	}
 
 	/**

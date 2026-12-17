@@ -41,6 +41,7 @@ class SB_Switcher_Control extends SB_Controls_Base
 		?>
 		<button type="button" class="sb-control-switcher-ctn"
 			 role="switch"
+			 :tabindex="control.checkExtensionPopup != undefined && !checkExtensionActive(control.checkExtensionPopup) ? -1 : null"
 			 :aria-checked="(<?php echo $controlEditingTypeModel ?>[control.id] == control.options.enabled) ? 'true' : 'false'"
 			 :aria-label="control.heading || control.label"
 			 :data-active="<?php echo $controlEditingTypeModel ?>[control.id] == control.options.enabled"
