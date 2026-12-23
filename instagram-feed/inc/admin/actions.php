@@ -359,6 +359,8 @@ function sbi_backup_cache_staleness_notice()
 		$current_id,
 		'error',
 		array(
+			// Page titles are author-set and print in the builder's Vue root: strict allowlist + v-pre (SMASH-3133).
+			'remote' => true,
 			'class' => 'sbi-admin-notices sbi-admin-notices-spaced-p',
 			'title' => array(
 				'text' => $title,

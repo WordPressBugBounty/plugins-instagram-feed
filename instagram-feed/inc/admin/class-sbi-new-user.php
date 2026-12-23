@@ -258,6 +258,8 @@ class SBI_New_User extends SBI_Notifications
 					// step 1 for the review notice.
 					if (!$review_consent) {
 						$error_args = array(
+							// newuser.json notice: strict allowlist and v-pre in sb-common (SMASH-3133).
+							'remote' => true,
 							'class' => 'sbi_notice sbi_review_notice_step_1',
 							'image' => array(
 								'src' => $img_src,
@@ -290,6 +292,8 @@ class SBI_New_User extends SBI_Notifications
 						$sbi_notices->add_notice('review_step_1_all_pages', 'information', $error_args);
 					}
 					$error_args = array(
+						// newuser.json notice: strict allowlist and v-pre in sb-common (SMASH-3133).
+						'remote' => true,
 						'class' => 'sbi_notice_op sbi_notice sbi_review_notice',
 						'title' => array(
 							'text' => $title,
@@ -337,6 +341,8 @@ class SBI_New_User extends SBI_Notifications
 					break;
 				default:
 					$error_args = array(
+						// newuser.json notice: strict allowlist and v-pre in sb-common (SMASH-3133).
+						'remote' => true,
 						'class' => 'sbi_notice_op sbi_notice sbi_' . $type . '_notice',
 						'title' => array(
 							'text' => $title,

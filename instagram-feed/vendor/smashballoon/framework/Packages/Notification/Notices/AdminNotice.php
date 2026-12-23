@@ -52,19 +52,19 @@ class AdminNotice extends Notice
                     $fields['data'] = NoticeFields::get_data($this->data);
                     break;
                 case 'image':
-                    $fields['image'] = NoticeFields::get_image($this->image);
+                    $fields['image'] = NoticeFields::get_image($this->image, $this->remote);
                     break;
                 case 'icon':
-                    $fields['icon'] = NoticeFields::get_image($this->icon);
+                    $fields['icon'] = NoticeFields::get_image($this->icon, $this->remote);
                     break;
                 case 'title':
-                    $fields['title'] = NoticeFields::get_title($this->title);
+                    $fields['title'] = NoticeFields::get_title($this->title, $this->remote);
                     break;
                 case 'message':
-                    $fields['message'] = NoticeFields::get_content($this->message);
+                    $fields['message'] = NoticeFields::get_content($this->message, $this->remote);
                     break;
                 case 'buttons':
-                    $fields['buttons'] = NoticeFields::get_buttons($this->buttons, $this->buttons_wrap_start, $this->buttons_wrap_end);
+                    $fields['buttons'] = NoticeFields::get_buttons($this->buttons, $this->buttons_wrap_start, $this->buttons_wrap_end, $this->remote);
                     break;
                 case 'dismiss':
                     $fields['dismiss'] = $this->dismissible ? NoticeFields::get_dismiss($this->dismiss) : '';

@@ -270,7 +270,9 @@ class SBNotices
      * @param string $id
      * @param string $type
      * @param array  $args
-     * @param string $group
+     * @param string $group Group; 'marketing' renders on the strict remote path, as 'remote' => true does.
+     *
+     * @see Notice::__construct() Sets the remote flag; no Vue bindings, buttons limited to a/button.
      *
      * @return void
      */
@@ -283,6 +285,12 @@ class SBNotices
         $notices = $this->get_notices();
         // Check if notice already exists.
         if (isset($notices[$id])) {
+            $refreshed = self::with_remote_flag($notices[$id], $args);
+            if ($refreshed !== null) {
+                $notices[$id] = $refreshed;
+                $this->set_notices($notices);
+                update_option($this->notice_option, $notices);
+            }
             return;
         }
         // Merge with defaults.
@@ -306,6 +314,23 @@ class SBNotices
             $this->set_group_notices($group_notices);
             update_option($this->group_notice_option, $group_notices);
         }
+    }
+    /**
+     * A notice stored before SMASH-3134 has no 'remote' flag, and add_notice() keeps the stored copy.
+     * Returns the stored notice with the flag when the caller now marks it remote, null when nothing changes.
+     *
+     * @param array $stored Stored notice.
+     * @param array $args   Args the caller passed now.
+     *
+     * @return array|null
+     */
+    public static function with_remote_flag($stored, $args)
+    {
+        if (empty($args['remote']) === \true || empty($stored['remote']) === \false) {
+            return null;
+        }
+        $stored['remote'] = \true;
+        return $stored;
     }
     /**
      * Remove notice by id

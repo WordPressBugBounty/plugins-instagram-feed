@@ -40,6 +40,49 @@ class NoticeFields
      */
     public static $allowed_tags = ['a' => ['href' => [], 'title' => [], 'target' => [], 'class' => [], 'id' => [], 'rel' => [], 'style' => [], 'data-*' => \true, 'v-on:click' => [], 'v-html' => [], 'v-bind:class' => []], 'br' => [], 'em' => [], 'strong' => [], 'code' => [], 'span' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'p' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'div' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'img' => ['src' => [], 'class' => [], 'id' => [], 'alt' => []], 'button' => ['class' => [], 'id' => [], 'type' => [], 'style' => [], 'data-*' => \true], 'h1' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'h2' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'h3' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'h4' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'h5' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true], 'h6' => ['class' => [], 'id' => [], 'style' => [], 'data-*' => \true]];
     /**
+     * Element names a remote notice button may use.
+     *
+     * @var array
+     */
+    const REMOTE_BUTTON_TAGS = ['a', 'button'];
+    /**
+     * Allowed tags for notices built from a remote feed: $allowed_tags without Vue directive attributes.
+     *
+     * @return array
+     */
+    public static function remote_allowed_tags()
+    {
+        $tags = [];
+        foreach (self::$allowed_tags as $tag => $attributes) {
+            if (is_array($attributes) === \true) {
+                foreach (array_keys($attributes) as $attribute) {
+                    if (preg_match('/^(v-|:|@)/', (string) $attribute) === 1) {
+                        unset($attributes[$attribute]);
+                    }
+                }
+            }
+            $tags[$tag] = $attributes;
+        }
+        return $tags;
+    }
+    /**
+     * Allowed tags for a remote notice's message, image, icon and button wraps: remote_allowed_tags() without
+     * style or data-*. The notice's own styles and data args, applied in the final pass, keep both.
+     *
+     * @return array
+     */
+    public static function remote_content_tags()
+    {
+        $tags = [];
+        foreach (self::remote_allowed_tags() as $tag => $attributes) {
+            if (is_array($attributes) === \true) {
+                unset($attributes['style'], $attributes['data-*']);
+            }
+            $tags[$tag] = $attributes;
+        }
+        return $tags;
+    }
+    /**
      * Get id attribute for notice.
      *
      * @param string $id
@@ -108,12 +151,17 @@ class NoticeFields
     /**
      * Get image/icon for notice.
      *
-     * @param mixed $image
+     * @param mixed   $image  Image URL, markup, or src/alt/wrap/overlay args.
+     * @param boolean $remote Built from a remote feed: the markup takes remote_content_tags().
      *
      * @return string
      */
-    public static function get_image($image)
+    public static function get_image($image, $remote = \false)
     {
+        $tags = self::$allowed_tags;
+        if ($remote === \true) {
+            $tags = self::remote_content_tags();
+        }
         // Check if image is a url.
         if (isset($image) && filter_var($image, \FILTER_VALIDATE_URL)) {
             // Decorative fallback image; accessible name (when any) is carried by
@@ -131,29 +179,56 @@ class NoticeFields
                 $wrap = str_replace('{src}', $src, $wrap);
                 $wrap = str_replace('{alt}', $alt, $wrap);
                 $wrap = str_replace('{overlay}', $overlay_wrap, $wrap);
-                $image_html = wp_kses($wrap, self::$allowed_tags);
+                $image_html = wp_kses($wrap, $tags);
             } else {
                 $image_html = '<img src="' . esc_url($src) . '" alt="' . esc_attr($alt) . '" />';
             }
         } else if (isset($image) && is_string($image)) {
-            $image_html = wp_kses($image, self::$allowed_tags);
+            $image_html = wp_kses($image, $tags);
         }
         return $image_html;
     }
     /**
-     * Get title for notice.
+     * The element name a remote notice's title or message array may use: one remote_content_tags() allows, else
+     * $fallback. Without this, a tag such as "p style=position:fixed" printed its attributes past the allowlist.
      *
-     * @param mixed $title
+     * @param mixed  $tag      Requested element name.
+     * @param string $fallback Element used when the name is not allowed.
      *
      * @return string
      */
-    public static function get_title($title)
+    public static function remote_tag($tag, $fallback)
+    {
+        if (is_string($tag) === \false) {
+            return $fallback;
+        }
+        $tag = strtolower($tag);
+        if (preg_match('/^[a-z][a-z0-9]*$/', $tag) !== 1) {
+            return $fallback;
+        }
+        if (array_key_exists($tag, self::remote_content_tags()) === \false) {
+            return $fallback;
+        }
+        return $tag;
+    }
+    /**
+     * Get title for notice.
+     *
+     * @param mixed   $title  Title text, or tag/class/text args.
+     * @param boolean $remote Built from a remote feed: the tag is limited by remote_tag().
+     *
+     * @return string
+     */
+    public static function get_title($title, $remote = \false)
     {
         $title_html = '';
         if (isset($title) && is_array($title)) {
             $title_tag = isset($title['tag']) ? $title['tag'] : 'h3';
             $title_class = isset($title['class']) ? $title['class'] : '';
             $title = isset($title['text']) ? $title['text'] : '';
+            if ($remote === \true) {
+                $title_tag = self::remote_tag($title_tag, 'h3');
+            }
             $title_html = $title ? '<' . esc_attr($title_tag) . ' class="' . esc_attr($title_class) . '">' . esc_html($title) . '</' . esc_attr($title_tag) . '>' : '';
         } else if (isset($title) && is_string($title)) {
             $title_html = '<h3>' . esc_html($title) . '</h3>';
@@ -163,20 +238,28 @@ class NoticeFields
     /**
      * Get content for notice.
      *
-     * @param mixed $content
+     * @param mixed   $content Content markup, or tag/class/text args.
+     * @param boolean $remote Built from a remote feed: the markup takes remote_content_tags().
      *
      * @return string
      */
-    public static function get_content($content)
+    public static function get_content($content, $remote = \false)
     {
         $content_html = '';
         if (isset($content) && is_array($content)) {
             $content_tag = isset($content['tag']) ? $content['tag'] : 'p';
             $content_class = isset($content['class']) ? $content['class'] : '';
             $content = isset($content['text']) ? $content['text'] : '';
+            if ($remote === \true) {
+                $content_tag = self::remote_tag($content_tag, 'p');
+            }
             $content_html = $content ? '<' . esc_attr($content_tag) . ' class="' . esc_attr($content_class) . '">' . esc_html($content) . '</' . esc_attr($content_tag) . '>' : '';
         } else if (isset($content) && is_string($content)) {
-            $content_html = wp_kses($content, self::$allowed_tags);
+            $tags = self::$allowed_tags;
+            if ($remote === \true) {
+                $tags = self::remote_content_tags();
+            }
+            $content_html = wp_kses($content, $tags);
         }
         return $content_html;
     }
@@ -186,14 +269,21 @@ class NoticeFields
      * @param mixed $buttons
      * @param string $wrap_start
      * @param string $wrap_end
+     * @param boolean $remote Built from a remote feed: the tag is limited to a or button and `vue` is dropped.
      *
      * @return string
      */
-    public static function get_buttons($buttons, $wrap_start, $wrap_end)
+    public static function get_buttons($buttons, $wrap_start, $wrap_end, $remote = \false)
     {
         $buttons_html = '';
+        $allowed_tags = self::$allowed_tags;
+        if ($remote === \true) {
+            $allowed_tags = self::remote_content_tags();
+        }
         if (isset($buttons) && is_array($buttons)) {
-            $buttons_html .= isset($wrap_start) ? wp_kses($wrap_start, self::$allowed_tags) : '';
+            if (isset($wrap_start) === \true) {
+                $buttons_html .= wp_kses($wrap_start, $allowed_tags);
+            }
             foreach ($buttons as $button) {
                 // conditional check for button.
                 if (isset($button['condition'])) {
@@ -211,18 +301,32 @@ class NoticeFields
                     $nonce = isset($btn_url['nonce']) ? sanitize_key($btn_url['nonce']) : 'sbi_nonce';
                     $btn_url = wp_nonce_url(add_query_arg($args), $action, $nonce);
                 }
-                $tag = isset($button['tag']) ? $button['tag'] : 'a';
+                $tag = 'a';
+                if (isset($button['tag']) === \true) {
+                    $tag = (string) $button['tag'];
+                }
+                if ($remote === \true && in_array(strtolower($tag), self::REMOTE_BUTTON_TAGS, \true) === \false) {
+                    $tag = 'a';
+                }
                 $btn_class = isset($button['class']) ? 'class="' . esc_attr($button['class']) . '"' : '';
                 $btn_id = isset($button['id']) ? 'id="' . esc_attr($button['id']) . '"' : '';
                 $btn_target = isset($button['target']) ? 'target="' . esc_attr($button['target']) . '"' : '';
                 $btn_rel = isset($button['rel']) ? 'rel="' . esc_attr($button['rel']) . '"' : '';
                 $btn_href = !empty($btn_url) ? 'href="' . esc_url($btn_url) . '"' : '';
-                $btn_vue = isset($button['vue']) ? $button['vue'] : '';
                 $btn_text = isset($button['text']) ? esc_html($button['text']) : '';
-                $btn_data = isset($button['data']) ? self::get_data($button['data']) : '';
+                $btn_data = '';
+                if ($remote === \false && isset($button['data']) === \true) {
+                    $btn_data = self::get_data($button['data']);
+                }
+                $btn_vue = '';
+                if ($remote === \false && isset($button['vue']) === \true) {
+                    $btn_vue = $button['vue'];
+                }
                 $buttons_html .= '<' . esc_attr($tag) . ' ' . $btn_class . ' ' . $btn_id . ' ' . $btn_target . ' ' . $btn_rel . ' ' . $btn_href . ' ' . $btn_vue . ' ' . $btn_data . '>' . $btn_text . '</' . esc_attr($tag) . '>';
             }
-            $buttons_html .= isset($wrap_end) ? wp_kses($wrap_end, self::$allowed_tags) : '';
+            if (isset($wrap_end) === \true) {
+                $buttons_html .= wp_kses($wrap_end, $allowed_tags);
+            }
         }
         return $buttons_html;
     }

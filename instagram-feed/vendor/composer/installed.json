@@ -260,12 +260,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:awesomemotive\/sb-common.git",
-                "reference": "b9952c6db7d4c95cbe87af88af798924a4ccd602"
+                "reference": "7fd30f9f6b111ea2df38ea04bd075121ad5cfbd2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https:\/\/api.github.com\/repos\/awesomemotive\/sb-common\/zipball\/b9952c6db7d4c95cbe87af88af798924a4ccd602",
-                "reference": "b9952c6db7d4c95cbe87af88af798924a4ccd602",
+                "url": "https:\/\/api.github.com\/repos\/awesomemotive\/sb-common\/zipball\/7fd30f9f6b111ea2df38ea04bd075121ad5cfbd2",
+                "reference": "7fd30f9f6b111ea2df38ea04bd075121ad5cfbd2",
                 "shasum": ""
             },
             "require": {

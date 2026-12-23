@@ -70,3 +70,18 @@ array(
 )
 
 ```
+
+### Remote notices
+
+Pass `'remote' => true` when any text in the notice comes from outside the plugin (a remote feed such as
+`notifications.json` or `newuser.json`, or text another user can set, such as a page title). Notices added
+with the group `marketing` count as remote too.
+
+A remote notice renders with a stricter allowlist: no `v-*`, `:` or `@` attributes, button `tag` limited to
+`a` or `button` (anything else becomes `a`), and the button `vue` and `data` keys are ignored. `message`,
+`image`, `icon` and the button wraps also lose `style` and `data-*`; the notice's own `styles` and `data`
+args, and its `wrap_schema`, keep them. A `title` or `message` given as an array may only use a `tag` the
+remote allowlist has (else `h3` / `p`). Its markup gets `v-pre`,
+so a Vue root it prints inside shows `{{ }}` as text. Notices already stored without the flag gain it the
+next time `add_notice()` is called with it.
+
